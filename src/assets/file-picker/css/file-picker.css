@@ -1,8 +1,180 @@
 .file-picker-card:hover {
-    border-color: #6cbc2d;
+    border-color: var(--nv-brand-strong, #6cbc2d);
     cursor: pointer;
 }
 
 .file-picker-selected {
-    border-color: #6cbc2d !important;
+    border-color: var(--nv-brand-strong, #6cbc2d) !important;
+}
+
+.file-picker-field {
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: var(--bs-border-radius, 6px);
+    background: var(--bs-body-bg, #fff);
+}
+
+.file-picker-empty {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    font-size: 0.875rem;
+    color: var(--bs-secondary-color, #6c757d);
+}
+
+.file-picker-field.is-empty .file-picker-empty {
+    display: flex;
+}
+
+.file-picker-files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.file-picker-field.is-empty .file-picker-files {
+    display: none;
+}
+
+.file-picker-file {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 2px 3px 2px 8px;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: var(--bs-border-radius, 6px);
+    background: var(--bs-tertiary-bg, #f8f9fa);
+}
+
+.file-picker-file .file-picker-file-icon {
+    margin: 0;
+    font-size: 16px;
+}
+
+.file-picker-file-name {
+    min-width: 0;
+    max-width: 320px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    color: var(--bs-body-color, #212529);
+}
+
+.file-picker-file.is-missing .file-picker-file-name {
+    font-style: italic;
+    color: var(--bs-secondary-color, #6c757d);
+}
+
+.file-picker-field .file-picker-select {
+    flex: 0 0 auto;
+}
+
+.file-picker-field .file-picker-select.btn-loading {
+    height: auto !important;
+}
+
+/* Picker modal: the header, search/filter bar, pagination and footer stay put;
+   only the folder list and the file list scroll, each inside its own box.
+   Every wrapper between .modal-body and #file-list is a shrinking flex column. */
+#file-picker-modal .modal-content {
+    max-height: calc(100vh - var(--bs-modal-margin, 1.75rem) * 2);
+}
+
+#file-picker-modal .modal-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+#file-picker-modal .file-manager,
+#file-picker-modal .file-list,
+#file-picker-modal #list-item-pjax,
+#file-picker-modal #list-item-pjax > .container-fluid,
+#file-picker-modal .files-section,
+#file-picker-modal .files-section > .list-view {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-width: 100%;
+}
+
+#file-picker-modal .file-controls,
+#file-picker-modal .folders-section,
+#file-picker-modal .bulk-action-toolbar,
+#file-picker-modal .files-section > .toggle-files,
+#file-picker-modal .files-section > .file-card-header,
+#file-picker-modal .files-section .panel-footer {
+    flex-shrink: 0;
+}
+
+#file-picker-modal .folders-section > .toggle-folders,
+#file-picker-modal .files-section > .toggle-files {
+    align-self: flex-start;
+}
+
+#file-picker-modal #folder-list {
+    max-height: 9.5rem;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+#file-picker-modal #file-list {
+    flex: 1 1 auto;
+    min-height: 10rem;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 3px;
+    /* Lazy loading measures against this box, not the window. Marking it as the
+       containing block keeps the browser from fetching every thumbnail at once. */
+    contain: paint;
+}
+
+#file-picker-modal .panel-footer {
+    border-top: none !important;
+}
+
+#file-picker-modal .file-card {
+    cursor: pointer;
+}
+
+#file-picker-modal .file-select-checkbox {
+    flex-shrink: 0;
+}
+
+/* Six folders and six files per row once the modal is extra large (>= 1200px). */
+@media (min-width: 1200px) {
+    #file-picker-modal .file-grid.picker {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+
+/* Summary, rows-per-page and pager sit on one centred line. */
+#file-picker-modal .files-section .panel-footer {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+#file-picker-modal .panel-footer > .d-flex,
+#file-picker-modal #file-page-sizer,
+#file-picker-modal #file-page-sizer > .d-flex {
+    align-items: center !important;
+}
+
+#file-picker-modal #file-page-sizer .pagination {
+    margin-bottom: 0;
 }

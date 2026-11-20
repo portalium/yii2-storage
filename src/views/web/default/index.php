@@ -106,7 +106,7 @@ echo Html::endTag('div');
 // Share My Storage Button
 if (!$isPicker) {
     echo Html::button(
-        Html::tag('i', '', ['class' => 'fa fa-share-alt me-2', 'style' => 'color: #000;']) . 
+        Html::tag('i', '', ['class' => 'fa fa-share-alt me-2', 'style' => 'color: var(--bs-emphasis-color, #000);']) . 
         Html::tag('span', Module::t('Share'), ['class' => 'btn-text']),
         [
             'class' => 'newDropdownClass',

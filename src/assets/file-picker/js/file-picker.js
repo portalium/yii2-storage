@@ -71,6 +71,10 @@ function previewSelectedFile(widgetId) {
         return;
     }
 
+    previewStorageFile(id_storage);
+}
+
+function previewStorageFile(id_storage) {
     $.ajax({
         url: FP.urls.getFileAttributes,
         type: 'GET',
@@ -742,7 +746,7 @@ if (!window.refreshFilePicker) {
 
 if (!window.getAttributesFromDOM) {
     window.getAttributesFromDOM = function(id) {
-        let el = document.querySelector('[data-id="' + id + '"]');
+        let el = document.querySelector('#file-picker-modal .file-card[data-id="' + id + '"]');
         if (el) {
             let fileItem = el.querySelector('.file-item');
             if (fileItem) {
@@ -778,6 +782,14 @@ if (!window.saveSelect) {
             }
             $('#' + window.inputId).val(value);
             $('#preview-file-' + window.inputId).val(value);
+            window.notifyPickerChange(window.inputId);
+            window.renderPickedFiles(window.inputId, [{
+                id: Number(folderId) || 0,
+                title: folderName,
+                icon: 'fa fa-folder file-icon',
+                previewable: false,
+                missing: false
+            }]);
             if (window.callbackName && typeof window[window.callbackName] === 'function') {
                 window[window.callbackName]({ id_directory: folderId, name: folderName });
             }
@@ -830,10 +842,129 @@ if (!window.saveSelect) {
 
         $('#' + window.inputId).val(value);
         $('#preview-file-' + window.inputId).val(value);
+        window.notifyPickerChange(window.inputId);
+        window.renderPickedFiles(window.inputId, (window.multiple ? selectedFiles : [selectedFiles])
+            .filter(function(id) { return id; })
+            .map(function(id) { return window.pickedFileFromAttributes(id, getAttributes(id)); }));
         if (window.callbackName && typeof window[window.callbackName] === 'function') {
             window[window.callbackName](selectedFiles);
         }
 
         window.closeModalById('file-picker-modal');
     };
+}
+
+// The box under the picker button that shows what the field holds.
+if (!window.renderPickedFiles) {
+    window.pickedFileFromAttributes = function(id, attributes) {
+        attributes = attributes || {};
+        var title = attributes.title || attributes.name || '';
+        return {
+            id: Number(id) || 0,
+            title: title,
+            icon: attributes.icon_class_php || 'fa fa-file file-icon',
+            previewable: Boolean(Number(id)),
+            missing: false
+        };
+    };
+
+    window.renderPickedFiles = function(widgetId, items) {
+        var $field = $('#file-picker-field-' + widgetId);
+        if ($field.length === 0) {
+            return;
+        }
+
+        var showPreview = $field.data('preview') === 1 || $field.data('preview') === '1';
+        var clearable = $field.data('clearable') === 1 || $field.data('clearable') === '1';
+        var $list = $field.find('.file-picker-files').empty();
+
+        items.forEach(function(item) {
+            var title = item.title || ('#' + item.id);
+            var $item = $('<div class="file-picker-file"></div>').attr('data-picked-id', item.id);
+            $item.append($('<i></i>').addClass(item.icon + ' file-picker-file-icon'));
+            $item.append($('<span class="file-picker-file-name"></span>').text(title).attr('title', title));
+            if (showPreview && item.previewable) {
+                $item.append($('<button type="button" class="btn btn-sm btn-info file-picker-file-preview"><i class="fa fa-eye"></i></button>')
+                    .attr({ title: FP.t.previewFile, 'aria-label': FP.t.previewFile }));
+            }
+            if (clearable) {
+                $item.append($('<button type="button" class="btn btn-sm btn-danger file-picker-file-remove"><i class="fa fa-times"></i></button>')
+                    .attr({ title: FP.t.remove, 'aria-label': FP.t.remove }));
+            }
+            $list.append($item);
+        });
+
+        window.updatePickerButton($field, items.length > 0);
+    };
+
+    // Native event so listeners added with addEventListener see it too; jQuery handlers get it as well.
+    window.notifyPickerChange = function(widgetId) {
+        var input = document.getElementById(widgetId);
+        if (input) {
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    };
+
+    window.updatePickerButton = function($field, hasFiles) {
+        $field.toggleClass('is-empty', !hasFiles);
+        $field.find('.file-picker-select')
+            .toggleClass('btn-success', !hasFiles)
+            .toggleClass('btn-warning', hasFiles)
+            .find('.btn-text').text(hasFiles ? FP.t.change : FP.t.selectFile);
+    };
+
+    // Drops one item from the field value; the value keeps the shape it was written in.
+    window.removePickedFile = function(widgetId, id) {
+        var $field = $('#file-picker-field-' + widgetId);
+        var $input = $('#' + widgetId);
+        var multiple = $field.data('multiple') === 1 || $field.data('multiple') === '1';
+        var isJson = $field.data('is-json') === 1 || $field.data('is-json') === '1';
+        var value = '';
+        var removed = true;
+
+        if (multiple) {
+            var raw = $input.val() || '';
+            var parsed = null;
+            try {
+                parsed = JSON.parse(raw);
+            } catch (e) {
+                parsed = null;
+            }
+            if (Array.isArray(parsed)) {
+                var rest = parsed.filter(function(entry) {
+                    var entryId = entry && typeof entry === 'object' ? (entry.id_storage || entry.id_directory) : entry;
+                    return Number(entryId) !== Number(id);
+                });
+                removed = rest.length < parsed.length;
+                value = rest.length ? JSON.stringify(rest) : (isJson ? '[]' : '');
+            } else {
+                var entries = raw.split(',').filter(function(entry) { return entry.trim() !== ''; });
+                var kept = entries.filter(function(entry) { return Number(entry) !== Number(id); });
+                removed = kept.length < entries.length;
+                value = kept.join(',');
+            }
+        }
+
+        if (!removed) {
+            return;
+        }
+
+        $input.val(value);
+        $('#preview-file-' + widgetId).val(value);
+        window.notifyPickerChange(widgetId);
+
+        $field.find('.file-picker-file').filter(function() {
+            return Number($(this).attr('data-picked-id')) === Number(id);
+        }).remove();
+        window.updatePickerButton($field, $field.find('.file-picker-file').length > 0);
+    };
+
+    $(document).on('click', '.file-picker-field .file-picker-file-preview', function() {
+        previewStorageFile($(this).closest('.file-picker-file').attr('data-picked-id'));
+    });
+
+    $(document).on('click', '.file-picker-field .file-picker-file-remove', function() {
+        var $field = $(this).closest('.file-picker-field');
+        window.removePickedFile($field.attr('data-widget-id'), $(this).closest('.file-picker-file').attr('data-picked-id'));
+    });
 }

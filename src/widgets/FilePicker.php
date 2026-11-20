@@ -14,6 +14,7 @@ use portalium\data\ActiveDataProvider;
 use portalium\storage\bundles\StorageAsset;
 use portalium\storage\bundles\IconAsset;
 use portalium\storage\helpers\StorageQueryService;
+use portalium\storage\helpers\StorageFileServer;
 
 class FilePicker extends InputWidget
 {
@@ -82,7 +83,6 @@ class FilePicker extends InputWidget
 
         $this->dataProvider = new ActiveDataProvider([
             'query' => $query,
-            'pagination' => ['pageSize' => 12],
         ]);
 
         if ($this->hasModel()) {
@@ -97,7 +97,8 @@ class FilePicker extends InputWidget
             $realAttribute = $matches[1];
         }
 
-        $value = $this->model->{$realAttribute} ?? '';
+        $value = $this->hasModel() ? ($this->model->{$realAttribute} ?? '') : ($this->value ?? '');
+        $value = is_scalar($value) ? (string) $value : json_encode($value);
         $decoded = json_decode($value, true);
         $idStorage = '';
 
@@ -110,20 +111,36 @@ class FilePicker extends InputWidget
         
         echo Html::hiddenInput('preview-file-' . $this->options['id'], $value, ['id' => 'preview-file-' . $this->options['id']]);
 
-        echo Html::button('<span class="btn-text">' . Module::t('Select File') . '</span>', [
-            'class' => 'btn btn-primary',
+        $files = $this->resolveSelectedFiles($value);
+
+        echo Html::beginTag('div', [
+            'class' => 'file-picker-field' . (empty($files) ? ' is-empty' : ''),
+            'id' => 'file-picker-field-' . $this->options['id'],
+            'data-widget-id' => $this->options['id'],
+            'data-multiple' => $this->multiple ? '1' : '0',
+            'data-is-json' => $this->isJson ? '1' : '0',
+            'data-preview' => $this->showPreview ? '1' : '0',
+            'data-clearable' => $this->hasModel() ? '1' : '0',
+        ]);
+
+        echo Html::tag('div', Html::tag('i', '', ['class' => 'fa fa-file-o']) . ' ' . Module::t('No file chosen'), [
+            'class' => 'file-picker-empty',
+        ]);
+
+        $fileItems = '';
+        foreach ($files as $file) {
+            $fileItems .= $this->renderSelectedFile($file);
+        }
+        echo Html::tag('div', $fileItems, ['class' => 'file-picker-files']);
+
+        echo Html::button('<span class="btn-text">' . Module::t(empty($files) ? 'Select File' : 'Change') . '</span>', [
+            'class' => 'btn btn-sm file-picker-select ' . (empty($files) ? 'btn-success' : 'btn-warning'),
             'data-allowed-extensions' => json_encode($this->allowedExtensions ?? []),
             'data-file-extensions' => json_encode(array_values(StorageQueryService::normalizeFileExtensions($this->fileExtensions))),
             'onclick' => 'handleFilePickerClick(this, "' . $this->options['id'] . '", "' . $idStorage . '", ' . ($this->multiple ? 'true' : 'false') . ', ' . ($this->isJson ? 'true' : 'false') . ', "' . ($this->callbackName ?? '') . '", ' . ($this->isPicker ? 'true' : 'false') . ', ' . json_encode($this->attributes) . ', ' . json_encode($this->allowedExtensions ?? []) . ', ' . ($this->allowFolderSelection ? 'true' : 'false') . ')'
         ]);
 
-        if ($this->showPreview) {
-            echo Html::button('<span class="btn-text">' . Module::t('Preview File') . '</span>', [
-                'class' => 'btn btn-primary ms-2',
-                'onclick' => 'previewSelectedFile("' . $this->options['id'] . '")',
-                'style' => 'margin-right: 5px;'
-            ]);
-        }
+        echo Html::endTag('div');
 
         $modalHtml = $this->render('@portalium/storage/views/web/default/_filePreviewModal');
 
@@ -145,6 +162,148 @@ class FilePicker extends InputWidget
         IconAsset::register($this->view);
 
         $this->registerJsScript();
+    }
+
+    /**
+     * Turns the field value into the list of picked items shown under the field.
+     * The value may be a JSON object/list, a bare id or a comma separated list of ids.
+     *
+     * @param string $value
+     * @return array[] each item: id, resolved, previewable, title, icon, missing
+     */
+    protected function resolveSelectedFiles(string $value): array
+    {
+        if (trim($value) === '' || $value === 'null' || $value === '[]') {
+            return [];
+        }
+
+        $decoded = json_decode($value, true);
+        if ($decoded === null) {
+            $decoded = $this->multiple ? explode(',', $value) : $value;
+        }
+
+        $isList = is_array($decoded) && array_keys($decoded) === range(0, count($decoded) - 1);
+        $items = $isList ? $decoded : [$decoded];
+
+        $result = [];
+        $ids = [];
+        foreach ($items as $item) {
+            if (is_array($item) && isset($item['id_directory'])) {
+                $result[] = [
+                    'id' => (int) $item['id_directory'],
+                    'resolved' => true,
+                    'previewable' => false,
+                    'title' => (string) ($item['name'] ?? ''),
+                    'icon' => 'fa fa-folder file-icon',
+                    'missing' => false,
+                ];
+                continue;
+            }
+            $id = is_array($item) ? ($item['id_storage'] ?? null) : $item;
+            if (is_numeric($id) && (int) $id > 0) {
+                $ids[] = (int) $id;
+                $result[] = ['id' => (int) $id, 'resolved' => false];
+            } elseif (is_array($item) && (!empty($item['title']) || !empty($item['name']))) {
+                $result[] = [
+                    'id' => 0,
+                    'resolved' => true,
+                    'previewable' => false,
+                    'title' => (string) ($item['title'] ?? $item['name']),
+                    'icon' => 'fa fa-file file-icon',
+                    'missing' => false,
+                ];
+            }
+        }
+
+        if (empty($result)) {
+            return [[
+                'id' => 0,
+                'resolved' => true,
+                'previewable' => false,
+                'title' => mb_strimwidth($value, 0, 40, '…'),
+                'icon' => 'fa fa-file file-icon',
+                'missing' => true,
+            ]];
+        }
+
+        if (empty($ids)) {
+            return $result;
+        }
+
+        $visibleFiles = $this->findVisibleFiles($ids);
+
+        foreach ($result as $key => $item) {
+            if ($item['resolved']) {
+                continue;
+            }
+            $file = $visibleFiles[$item['id']] ?? null;
+            $result[$key] += [
+                'title' => $file['title'] ?? '',
+                'icon' => $file['icon'] ?? 'fa fa-file file-icon',
+                'missing' => $file === null,
+                'previewable' => $file !== null && empty($file['folder']),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Title and icon of the files and folders the current user may open, keyed by id_storage.
+     * Folders live in the same table, so a bare id is looked up whatever it points to.
+     * A missing record and a file the user cannot open look the same: neither name is shown.
+     *
+     * @param int[] $ids
+     * @return array<int, array{title: string, icon: string, folder?: bool}>
+     */
+    protected function findVisibleFiles(array $ids): array
+    {
+        $files = [];
+        foreach (Storage::find()->where(['id_storage' => $ids])->all() as $record) {
+            if (!StorageFileServer::canView($record)) {
+                continue;
+            }
+            $folder = $record->type === Storage::TYPE_DIRECTORY;
+            $files[(int) $record->id_storage] = [
+                'title' => (string) ($record->title ?: $record->name),
+                'icon' => $folder ? 'fa fa-folder file-icon' : $record->getIconClass(),
+                'folder' => $folder,
+            ];
+        }
+
+        return $files;
+    }
+
+    protected function renderSelectedFile(array $file): string
+    {
+        $title = $file['title'] !== '' ? $file['title'] : '#' . $file['id'];
+
+        $html = Html::tag('i', '', ['class' => $file['icon'] . ' file-picker-file-icon']);
+        $html .= Html::tag('span', Html::encode($title), [
+            'class' => 'file-picker-file-name',
+            'title' => $file['missing'] ? Module::t('File not found!') : $title,
+        ]);
+
+        if ($this->showPreview && $file['previewable']) {
+            $html .= Html::button(Html::tag('i', '', ['class' => 'fa fa-eye']), [
+                'class' => 'btn btn-sm btn-info file-picker-file-preview',
+                'title' => Module::t('Preview File'),
+                'aria-label' => Module::t('Preview File'),
+            ]);
+        }
+
+        if ($this->hasModel()) {
+            $html .= Html::button(Html::tag('i', '', ['class' => 'fa fa-times']), [
+                'class' => 'btn btn-sm btn-danger file-picker-file-remove',
+                'title' => Module::t('Remove'),
+                'aria-label' => Module::t('Remove'),
+            ]);
+        }
+
+        return Html::tag('div', $html, [
+            'class' => 'file-picker-file' . ($file['missing'] ? ' is-missing' : ''),
+            'data-picked-id' => $file['id'],
+        ]);
     }
 
     protected function registerJsScript()
@@ -171,6 +330,10 @@ class FilePicker extends InputWidget
                 'confirmDeleteFile' => Module::t('Are you sure you want to delete it?'),
                 'confirmDeleteFolder' => Module::t('Are you sure you want to delete the folder?'),
                 'openingShare' => Module::t('Opening the share screen...'),
+                'selectFile' => Module::t('Select File'),
+                'change' => Module::t('Change'),
+                'previewFile' => Module::t('Preview File'),
+                'remove' => Module::t('Remove'),
             ],
         ];
 

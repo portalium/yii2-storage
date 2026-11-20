@@ -85,7 +85,7 @@
   height: 18px;
   border: 2px solid #ccc;
   border-radius: 4px;
-  background-color: white;
+  background-color: var(--nv-surface, white);
   transition: all 0.2s ease;
   margin-right: 10px;
   display: none;
@@ -147,7 +147,7 @@
 }
 
 .file-manager .custom-dropdown-menu .menu-item:hover {
-  background-color: #f5f5f5;
+  background-color: var(--nv-surface-muted, #f5f5f5);
 }
 
 .file-manager .custom-dropdown-menu .divider {
@@ -384,10 +384,10 @@
   position: relative;
   height: 38px !important;
   min-width: 78px !important;
-  background: white;
+  background: var(--nv-surface, white);
   padding: 6px 12px;
   font-size: 14px;
-  border: #dee2e6 solid;
+  border: var(--bs-border-color, #dee2e6) solid;
   border-width: 1px;
   border-radius: 3px;
 }
@@ -438,7 +438,7 @@
 
 .folder-item {
   position: relative;
-  background-color: #f5f5f5;
+  background-color: var(--nv-surface-muted, #f5f5f5);
   border-radius: 8px;
   cursor: pointer;
   transition: box-shadow 0.2s ease;
@@ -537,7 +537,7 @@
   justify-content: space-between;
   box-sizing: border-box;
   overflow: visible;
-  background-color: #f5f5f5;
+  background-color: var(--nv-surface-muted, #f5f5f5);
   border-radius: 8px;
   transition: all 0.2s ease;
 }
@@ -698,7 +698,7 @@
   padding: 10px;
   /* Liste görünümünde satırlar tablo gibi okunmalı: gri kart zemini yerine
      beyaz zemin ve satırları ayıran ince bir alt çizgi. */
-  background-color: #fff;
+  background-color: var(--nv-surface, #fff);
   border: none;
   border-bottom: 1px solid #edf0f3;
   border-radius: 0;
@@ -792,30 +792,30 @@
 }
 
 .btn-selected {
-  background-color: #f5f5f5 !important;
+  background-color: var(--nv-surface-muted, #f5f5f5) !important;
   padding: 6px 12px !important;
   font-size: 14px;
-  border: #dee2e6 solid !important;
+  border: var(--bs-border-color, #dee2e6) solid !important;
   border-width: 1px !important;
   border-radius: 3px !important;
   height: 38px;
 }
 
 .btn-unselected {
-  background-color: white !important;
+  background-color: var(--nv-surface, white) !important;
   padding: 6px 12px !important;
   font-size: 14px;
-  border: #dee2e6 solid !important;
+  border: var(--bs-border-color, #dee2e6) solid !important;
   border-width: 1px !important;
   border-radius: 3px !important;
   height: 38px;
 }
 .btn-selected:hover {
-  background-color: #f5f5f5 !important;
+  background-color: var(--nv-surface-muted, #f5f5f5) !important;
 }
 
 .btn-unselected:hover {
-  background-color: white !important;
+  background-color: var(--nv-surface, white) !important;
 }
 
 .file-preview .file-icon.image-file {
@@ -841,7 +841,7 @@
 
 .toggle-folders:hover,
 .toggle-files:hover {
-  background-color: #f5f5f5;
+  background-color: var(--nv-surface-muted, #f5f5f5);
   cursor: pointer;
 }
 
@@ -921,10 +921,10 @@
   position: relative;
   height: 38px !important;
   min-width: 78px !important;
-  background: white;
+  background: var(--nv-surface, white);
   padding: 6px 12px;
   font-size: 14px;
-  border: #dee2e6 solid !important;
+  border: var(--bs-border-color, #dee2e6) solid !important;
   border-width: 1px !important;
   border-radius: 3px;
 }
@@ -933,8 +933,8 @@
   position: sticky !important;
   top: 0 !important;
   bottom: auto !important;
-  background: #f8f9fa !important;
-  border: 1px solid #dee2e6 !important;
+  background: var(--bs-tertiary-bg, #f8f9fa) !important;
+  border: 1px solid var(--bs-border-color, #dee2e6) !important;
   padding: 15px !important;
   z-index: 0 !important;
   animation: slideDown 0.3s ease-out;
@@ -981,7 +981,7 @@
 .move-directory-tree {
   max-height: 320px;
   overflow-y: auto;
-  border: 1px solid #dee2e6;
+  border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 6px;
   padding: 4px 0;
 }
@@ -1012,7 +1012,7 @@
   bottom: 24px;
   right: 24px;
   width: 340px;
-  background: #fff;
+  background: var(--nv-surface, #fff);
   border-radius: 10px;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15);
   z-index: 9999;
@@ -1031,8 +1031,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px;
-  background: #f8f9fa;
-  border-bottom: 1px solid #e9ecef;
+  background: var(--bs-tertiary-bg, #f8f9fa);
+  border-bottom: 1px solid var(--bs-secondary-bg, #e9ecef);
   font-size: 13px;
   font-weight: 600;
   color: #343a40;
@@ -1055,14 +1055,14 @@
   cursor: pointer;
   padding: 2px 6px;
   border-radius: 4px;
-  color: #6c757d;
+  color: var(--nv-muted, #6c757d);
   font-size: 14px;
   line-height: 1;
   transition: background 0.15s;
 }
 
 #upload-progress-toggle:hover {
-  background: #e9ecef;
+  background: var(--bs-secondary-bg, #e9ecef);
 }
 
 #upload-progress-body {
@@ -1094,7 +1094,7 @@
 .upload-progress-item .up-filename {
   font-size: 12px;
   font-weight: 500;
-  color: #212529;
+  color: var(--nv-text, #212529);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1126,7 +1126,7 @@
   justify-content: space-between;
   align-items: center;
   font-size: 11px;
-  color: #6c757d;
+  color: var(--nv-muted, #6c757d);
   margin-bottom: 4px;
 }
 
@@ -1146,7 +1146,7 @@
 }
 
 .upload-progress-item .up-meta .up-status-cancelled {
-  color: #6c757d;
+  color: var(--nv-muted, #6c757d);
   font-weight: 600;
 }
 
@@ -1157,7 +1157,7 @@
 .upload-progress-item .progress {
   height: 5px;
   border-radius: 3px;
-  background: #e9ecef;
+  background: var(--bs-secondary-bg, #e9ecef);
   overflow: hidden;
   margin: 0;
 }
@@ -1191,7 +1191,7 @@
 .pdf-viewer-container {
   width: 100%;
   height: 78vh;
-  background: #f8f9fa;
+  background: var(--bs-tertiary-bg, #f8f9fa);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -1249,4 +1249,100 @@
     width: auto !important;
     justify-content: center;
   }
+}
+
+/* Dark mode (docs/koyu-tema-plani.md): colors that have no token with the same light value */
+[data-bs-theme=dark] .file-manager .file-card .card-header {
+  background: rgba(var(--bs-secondary-bg-rgb), 0.9);
+}
+
+[data-bs-theme=dark] .file-manager .file-card .card-header .fa-ellipsis-v:hover,
+[data-bs-theme=dark] .more-options:hover,
+[data-bs-theme=dark] .file-more-options:hover {
+  background: rgba(var(--bs-emphasis-color-rgb), 0.1);
+}
+
+[data-bs-theme=dark] .file-manager .file-select-checkbox {
+  border-color: var(--nv-input-border);
+}
+
+[data-bs-theme=dark] .file-manager .file-select-checkbox:checked,
+[data-bs-theme=dark] .file-manager .file-select-checkbox:hover {
+  border-color: var(--bs-primary);
+}
+
+[data-bs-theme=dark] .file-manager .custom-dropdown-menu .divider {
+  background-color: var(--bs-border-color);
+}
+
+[data-bs-theme=dark] .file-manager .folder-ellipsis {
+  background-color: rgba(var(--bs-body-bg-rgb), 0.7);
+}
+
+[data-bs-theme=dark] .file-manager .folder-ellipsis:hover {
+  background-color: rgba(var(--bs-body-bg-rgb), 0.9);
+}
+
+[data-bs-theme=dark] .btn-primary.btn-loading::before {
+  border-color: rgba(var(--bs-emphasis-color-rgb), 0.2);
+  border-top-color: var(--nv-text);
+}
+
+[data-bs-theme=dark] .btn-primary.btn-loading::after {
+  border-color: rgba(var(--bs-emphasis-color-rgb), 0.3);
+  border-left-color: var(--nv-text);
+}
+
+[data-bs-theme=dark] #newDropdownBtn:hover,
+[data-bs-theme=dark] .folder-item:hover,
+[data-bs-theme=dark] .file-item:hover {
+  background-color: var(--nv-border);
+}
+
+[data-bs-theme=dark] .folder-item.active {
+  background-color: rgba(var(--bs-success-rgb), 0.2);
+}
+
+[data-bs-theme=dark] .folder-icon,
+[data-bs-theme=dark] .file-info .file-owner,
+[data-bs-theme=dark] .file-info .file-date,
+[data-bs-theme=dark] .file-info .file-access {
+  color: var(--nv-muted);
+}
+
+[data-bs-theme=dark] .folder-name,
+[data-bs-theme=dark] .files-section.list-view .file-card-header .file-owner,
+[data-bs-theme=dark] .files-section.list-view .file-card-header .file-date,
+[data-bs-theme=dark] .files-section.list-view .file-card-header .file-access,
+[data-bs-theme=dark] #upload-progress-header {
+  color: var(--nv-heading);
+}
+
+[data-bs-theme=dark] .file-preview img {
+  background-color: var(--bs-tertiary-bg);
+}
+
+[data-bs-theme=dark] .files-section.list-view .file-item {
+  border-bottom-color: var(--bs-border-color);
+}
+
+[data-bs-theme=dark] .files-section.list-view .file-item:hover,
+[data-bs-theme=dark] .move-dir-item:hover {
+  background-color: var(--nv-hover-bg);
+}
+
+/* Selected view button stays distinguishable from the unselected one */
+[data-bs-theme=dark] .btn-selected,
+[data-bs-theme=dark] .btn-selected:hover {
+  background-color: var(--nv-border) !important;
+  color: var(--nv-heading) !important;
+}
+
+[data-bs-theme=dark] .move-dir-item.active {
+  background-color: rgba(var(--bs-primary-rgb), 0.2);
+  color: var(--bs-primary-text-emphasis);
+}
+
+[data-bs-theme=dark] .upload-progress-item {
+  border-bottom-color: var(--bs-border-color);
 }

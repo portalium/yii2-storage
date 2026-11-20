@@ -686,29 +686,37 @@ class DefaultController extends Controller
             return ['success' => false, 'message' => 'Source file not found.'];
         }
 
-        // Permission Check
+        // Permission Check: a copy only reads the source, so view access on a share is enough
         $hasSharePermission = false;
         if ($id_share) {
             $share = \portalium\storage\models\StorageShare::findOne($id_share);
-            if ($share && $share->grants($sourceModel, \portalium\storage\models\StorageShare::PERMISSION_EDIT)) {
+            if ($share && $share->grants($sourceModel, \portalium\storage\models\StorageShare::PERMISSION_VIEW)) {
                 $hasSharePermission = true;
             }
         }
 
-        if (!Yii::$app->user->can('storageWebDefaultCopyFile') && !$hasSharePermission) {
+        $isOwn = Yii::$app->user->can('storageWebDefaultCopyFileOwn', ['model' => $sourceModel]);
+        if (!Yii::$app->user->can('storageWebDefaultCopyFile') && !$isOwn && !$hasSharePermission) {
             return ['success' => false, 'message' => 'You do not have permission'];
         }
+
+        // A copy of someone else's item goes to the copier's own root, not into the owner's folder
+        $targetDirectoryId = $isOwn ? $sourceModel->id_directory : null;
 
         // Copying Logic
         if ($sourceModel->isDirectory()) {
             // Folder copying (recursive)
-            $result = $this->copyFolderRecursive($sourceModel, Yii::$app->user->id, $sourceModel->id_directory, true);
+            $result = $this->copyFolderRecursive($sourceModel, Yii::$app->user->id, $targetDirectoryId, true, $isOwn ? null : Yii::$app->workspace->id);
             return $result;
         } else {
             // File copying
             $newModel = new Storage();
             $newModel->attributes = $sourceModel->attributes;
             $newModel->id_storage = null;
+            $newModel->id_directory = $targetDirectoryId;
+            if (!$isOwn) {
+                $newModel->id_workspace = Yii::$app->workspace->id;
+            }
             $newModel->title = "Copy of " . $sourceModel->title;
             $newModel->id_user = Yii::$app->user->id;
             $newModel->date_create = date('Y-m-d H:i:s');
@@ -998,7 +1006,7 @@ class DefaultController extends Controller
         $fileExtensions = Yii::$app->request->get('fileExtensions', []);
         $fileExtensions = StorageQueryService::normalizeFileExtensions($fileExtensions);
 
-        $query = Storage::find();
+        $query = Storage::find()->andWhere(['id_workspace' => Yii::$app->workspace->id]);
 
         StorageQueryService::applyFileExtensionFilter($query, $fileExtensions);
 
@@ -1273,12 +1281,8 @@ class DefaultController extends Controller
         $hasSharePermission = false;
         if ($id_share) {
             $share = \portalium\storage\models\StorageShare::findOne($id_share);
-            if ($share && $share->isValid() && in_array($share->permission_level, [
-                \portalium\storage\models\StorageShare::PERMISSION_EDIT,
-                \portalium\storage\models\StorageShare::PERMISSION_MANAGE
-            ])) {
-                $hasSharePermission = true;
-            }
+            $hasSharePermission = $share !== null
+                && $share->grants($folder, \portalium\storage\models\StorageShare::PERMISSION_EDIT);
         } else {
             // 3. Fallback to internal check
             $hasSharePermission = \portalium\storage\models\StorageShare::hasAccess(
@@ -1360,13 +1364,16 @@ class DefaultController extends Controller
      * @param bool $isTopLevel Whether this is the top-level folder being copied
      * @return array JSON response with success status
      */
-    protected function copyFolderRecursive(Storage $sourceFolder, $userId, $targetDirectoryId, $isTopLevel = false)
+    protected function copyFolderRecursive(Storage $sourceFolder, $userId, $targetDirectoryId, $isTopLevel = false, $workspaceId = null)
     {
         $newFolder = new Storage();
         $newFolder->attributes = $sourceFolder->attributes;
         $newFolder->id_storage = null;
         $newFolder->id_user = $userId;
         $newFolder->id_directory = $targetDirectoryId;
+        if ($workspaceId !== null) {
+            $newFolder->id_workspace = $workspaceId;
+        }
         $newFolder->date_create = date('Y-m-d H:i:s');
         $newFolder->date_update = date('Y-m-d H:i:s');
 
@@ -1391,6 +1398,9 @@ class DefaultController extends Controller
             $newFile->id_storage = null;
             $newFile->id_user = $userId;
             $newFile->id_directory = $newFolderId;
+            if ($workspaceId !== null) {
+                $newFile->id_workspace = $workspaceId;
+            }
             $newFile->date_create = date('Y-m-d H:i:s');
             $newFile->date_update = date('Y-m-d H:i:s');
 
@@ -1413,7 +1423,7 @@ class DefaultController extends Controller
         // Recursively copy sub-folders
         $subFolders = Storage::findAll(['id_directory' => $sourceFolder->id_storage, 'type' => Storage::TYPE_DIRECTORY]);
         foreach ($subFolders as $subFolder) {
-            $this->copyFolderRecursive($subFolder, $userId, $newFolderId, false);
+            $this->copyFolderRecursive($subFolder, $userId, $newFolderId, false, $workspaceId);
         }
 
         return ['success' => true];
@@ -1619,17 +1629,7 @@ class DefaultController extends Controller
             return ['error' => 'File not found'];
         }
 
-        $hasGlobalPermission = \Yii::$app->user->can('storageWebDefaultIndex')
-            || \Yii::$app->workspace->can('storage', 'storageWebDefaultIndex', ['model' => $file]);
-
-        $hasSharePermission = \portalium\storage\models\StorageShare::hasAccess(
-            \Yii::$app->user->id,
-            $file,
-            null,
-            \portalium\storage\models\StorageShare::PERMISSION_VIEW
-        );
-
-        if (!$hasGlobalPermission && !$hasSharePermission) {
+        if (!\portalium\storage\helpers\StorageFileServer::canView($file)) {
             return ['error' => 'You are not allowed to access this file'];
         }
 
@@ -1690,6 +1690,9 @@ class DefaultController extends Controller
 
         try {
             $file = $this->findModel($id);
+            if (!\portalium\storage\helpers\StorageFileServer::canView($file)) {
+                return ['success' => false, 'message' => Module::t('You are not allowed to access this page.')];
+            }
 
             $file->access_count = ($file->access_count ?? 0) + 1;
             $file->date_last_access = date('Y-m-d H:i:s');
@@ -2167,11 +2170,16 @@ class DefaultController extends Controller
                 ['shared_with_type' => \portalium\storage\models\StorageShare::TYPE_USER, 'id_shared_with' => $userId],
                 ['shared_with_type' => \portalium\storage\models\StorageShare::TYPE_WORKSPACE, 'id_shared_with' => $userWorkspaceIds],
             ])
-            ->with(['storage', 'directory', 'owner'])
-            ->all();
+            ->with(['storage', 'directory', 'owner']);
 
         return $this->render('shared-with-me', [
-            'shares' => $shares,
+            'dataProvider' => new ActiveDataProvider(['query' => $shares, 'sort' => false]),
+            'stats' => [
+                'total' => (clone $shares)->count(),
+                'files' => (clone $shares)->andWhere(['not', ['id_storage' => null]])->count(),
+                'folders' => (clone $shares)->andWhere(['not', ['id_directory' => null]])->count(),
+                'expired' => (clone $shares)->andWhere(['<', 'expires_at', date('Y-m-d H:i:s')])->count(),
+            ],
         ]);
     }
 
@@ -2190,26 +2198,54 @@ class DefaultController extends Controller
             ->joinWith('storage')
             ->where(['is_active' => 1])
             ->andWhere(['{{%storage_storage}}.id_user' => $userId])
-            ->andWhere(['IS NOT', '{{%' . Module::$tablePrefix . 'storage_share}}.id_storage', null])
-            ->all();
+            ->andWhere(['IS NOT', '{{%' . Module::$tablePrefix . 'storage_share}}.id_storage', null]);
 
         $directoryShares = \portalium\storage\models\StorageShare::find()
             ->joinWith('directory')
             ->where(['is_active' => 1])
             ->andWhere(['{{%storage_storage}}.id_user' => $userId])
             ->andWhere(['{{%storage_storage}}.type' => Storage::TYPE_DIRECTORY])
-            ->andWhere(['IS NOT', '{{%' . Module::$tablePrefix . 'storage_share}}.id_directory', null])
-            ->all();
+            ->andWhere(['IS NOT', '{{%' . Module::$tablePrefix . 'storage_share}}.id_directory', null]);
 
         $fullStorageShares = \portalium\storage\models\StorageShare::find()
             ->where(['is_active' => 1])
-            ->andWhere(['id_user_owner' => $userId])
-            ->all();
+            ->andWhere(['id_user_owner' => $userId]);
+
+        // each tab pages on its own and its links drop the other tabs' parameters,
+        // so the tab whose parameters are in the URL is the one to open
+        $tabs = ['files' => $fileShares, 'folders' => $directoryShares, 'storage' => $fullStorageShares];
+        $queryParams = Yii::$app->request->getQueryParams();
+        $providers = [];
+        $activeTab = 'files';
+        foreach ($tabs as $tab => $query) {
+            $own = [$tab . '-page' => true, $tab . '-per-page' => true];
+            $others = [];
+            foreach (array_keys($tabs) as $other) {
+                if ($other !== $tab) {
+                    $others += [$other . '-page' => true, $other . '-per-page' => true];
+                }
+            }
+            $providers[$tab] = new ActiveDataProvider([
+                'query' => $query,
+                'sort' => false,
+                'pagination' => [
+                    'pageParam' => $tab . '-page',
+                    'pageSizeParam' => $tab . '-per-page',
+                    'params' => array_diff_key($queryParams, $others),
+                ],
+            ]);
+            if (array_intersect_key($queryParams, $own) !== []) {
+                $activeTab = $tab;
+            }
+        }
+        // a size chosen on the open tab is kept for every list, so the other tabs read it after this one
+        $providers[$activeTab]->prepare();
 
         return $this->render('my-shares', [
-            'fileShares' => $fileShares,
-            'directoryShares' => $directoryShares,
-            'fullStorageShares' => $fullStorageShares,
+            'fileShares' => $providers['files'],
+            'directoryShares' => $providers['folders'],
+            'fullStorageShares' => $providers['storage'],
+            'activeTab' => $activeTab,
         ]);
     }
 }

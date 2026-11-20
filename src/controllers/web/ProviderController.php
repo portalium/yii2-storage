@@ -7,7 +7,7 @@ use portalium\storage\Module;
 use portalium\storage\models\StorageProvider;
 use portalium\storage\providers\StorageProviderFactory;
 use portalium\web\Controller as WebController;
-use yii\data\ActiveDataProvider;
+use portalium\data\ActiveDataProvider;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 
@@ -41,7 +41,6 @@ class ProviderController extends WebController
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query->orderBy(['id_workspace' => SORT_ASC, 'name' => SORT_ASC]),
-            'pagination' => ['pageSize' => 50],
         ]);
 
         return $this->render('index', ['dataProvider' => $dataProvider]);
@@ -62,7 +61,6 @@ class ProviderController extends WebController
 
         $dataProvider = new ActiveDataProvider([
             'query' => StorageProvider::find()->orderBy(['id_workspace' => SORT_ASC, 'name' => SORT_ASC]),
-            'pagination' => ['pageSize' => 50],
         ]);
 
         return $this->render('manage', ['dataProvider' => $dataProvider]);

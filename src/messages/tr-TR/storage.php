@@ -14,6 +14,7 @@ return [
     'More Options' => 'Daha Fazla Seçenek',
     'Select File' => 'Dosya seç',
     'Preview File' => 'Dosyayı Önizle',
+    'Change' => 'Değiştir',
     'New' => 'Yeni',
     'Grid View' => 'Izgara Düzeni',
     'List View' => 'Liste Düzeni',

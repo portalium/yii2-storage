@@ -40,7 +40,7 @@ if ($isPicker) {
 <?php if ($isModal == 1) { ?>
     <style>
         .file-picker-card.selected {
-            border: 2px solid #6cbc2d;
+            border: 2px solid var(--nv-brand-strong, #6cbc2d);
             border-radius: 4px;
             box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
             transition: box-shadow 0.3s ease, border-color 0.3s ease;
@@ -58,6 +58,11 @@ if ($isPicker) {
             color: #999;
         }
 
+        [data-bs-theme=dark] #file-picker-selectapp-logo-wide:disabled {
+            background-color: var(--bs-secondary-bg);
+            color: var(--nv-muted);
+        }
+
         #file-picker-selectapp-logo-wide {
             transition: background-color 0.3s ease, color 0.3s ease;
         }
@@ -67,7 +72,7 @@ if ($isPicker) {
 
     <div id="w2" class="card file-picker-card" onclick="selectItemFromCard(event, this, '<?php echo $widgetName; ?>')" style="display: flex; flex-direction: column; position: relative; ">
         <div class="overlay" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 1;"></div>
-        <div class="card-header" style="align-items:center; overflow: auto; position: absolute; width: 100%;  background: #fafafa; justify-content:space-between; width: 100%; padding-left:6px; padding-right:1px; ">
+        <div class="card-header" style="align-items:center; overflow: auto; position: absolute; width: 100%;  background: var(--nv-page-bg, #fafafa); justify-content:space-between; width: 100%; padding-left:6px; padding-right:1px; ">
             <div class="panel-title w-100">
                 <div style="display:flex;align-items:center">
                     <?php
@@ -118,7 +123,7 @@ if ($isPicker) {
         ?>
         <?php if ($isModal == 1) { ?>
         </div>
-        <div class="card-footer" style="overflow: auto; position:absolute; bottom:0px; background: #fafafa; width: 100%; opacity: 0.8;"><span></span>
+        <div class="card-footer" style="overflow: auto; position:absolute; bottom:0px; background: var(--nv-page-bg, #fafafa); width: 100%; opacity: 0.8;"><span></span>
             <div class="actions" style="float:right;margin-top:-2px;">
                 <div style="float: left;">
                     <?php echo (strlen($model->title) > 25) ? substr(str_replace("’", "´", $model->title), 0, 25) . '...' : Html::encode($model->title); ?>

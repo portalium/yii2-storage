@@ -42,7 +42,7 @@ $permissionLevels = [
                 }
                 ?>
                 <?= Html::beginTag('div', [
-                    'class' => 'bg-light rounded-circle p-2 me-3',
+                    'class' => 'bg-body-tertiary rounded-circle p-2 me-3',
                     'style' => 'width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;'
                 ]) ?>
                     <?= Html::tag('i', '', ['class' => 'fa ' . $iconClass]) ?>

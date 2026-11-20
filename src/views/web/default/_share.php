@@ -326,7 +326,7 @@ Modal::begin([
             <?php // URL bar ?>
             <?= Html::beginTag('div', ['class' => 'input-group']) ?>
                 <?= Html::input('text', '', $existingLinkShareUrl, [
-                    'class'    => 'form-control bg-light text-muted',
+                    'class'    => 'form-control bg-body-tertiary text-muted',
                     'id'       => 'existingLinkUrl',
                     'readonly' => true,
                     'style'    => 'font-size:0.85rem',
@@ -351,7 +351,7 @@ Modal::begin([
             <?php // Placeholder card ?>
             <?= Html::beginTag('div', [
                 'class' => 'd-flex flex-column align-items-center justify-content-center gap-2 rounded-3 text-muted mb-3',
-                'style' => 'border:2px dashed #dee2e6;padding:1.5rem 1rem'
+                'style' => 'border:2px dashed var(--bs-border-color, #dee2e6);padding:1.5rem 1rem'
             ]) ?>
                 <?= Html::tag('i', '', ['class' => 'fa fa-link fa-2x mb-1', 'style' => 'opacity:.35']) ?>
                 <?= Html::tag('span', Module::t('No active link yet'), ['class' => 'fw-semibold']) ?>
@@ -421,7 +421,7 @@ Modal::begin([
                     }
                     ?>
                     <?= Html::beginTag('div', [
-                        'class' => 'bg-light rounded-circle p-2 me-3',
+                        'class' => 'bg-body-tertiary rounded-circle p-2 me-3',
                         'style' => 'width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;'
                     ]) ?>
                         <?= Html::tag('i', '', ['class' => 'fa ' . $iconClass]) ?>
@@ -474,7 +474,7 @@ Modal::begin([
 
     <?= Html::beginTag('div', ['class' => 'd-flex align-items-center']) ?>
         <?= Html::beginTag('div', [
-            'class' => 'bg-light rounded-circle p-2 me-3',
+            'class' => 'bg-body-tertiary rounded-circle p-2 me-3',
             'style' => 'width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;'
         ]) ?>
             <?= Html::tag('i', '', [

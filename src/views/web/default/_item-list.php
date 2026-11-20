@@ -158,7 +158,7 @@ foreach ($directories as $model) {
     $folderName = Html::encode($model->name);
 
     $content = Html::beginTag('div', [
-        'class' => ($isPicker ? 'col-md-3 col-sm-6 col-12 mb-3' : 'col-xl-2 col-lg-3 col-sm-4 col-6 mb-3'),
+        'class' => ($isPicker ? 'col-xl-2 col-md-3 col-sm-6 col-12 mb-3' : 'col-xl-2 col-lg-3 col-sm-4 col-6 mb-3'),
         'id' => 'folder-' . $folderId,
     ]);
 
@@ -273,7 +273,7 @@ echo Html::endTag('div'); // folders-section
 echo Html::beginTag('div', [
     'id' => 'bulk-action-toolbar',
     'class' => 'bulk-action-toolbar d-none',
-    'style' => 'background: #f8f9fa; border-bottom: 1px solid #dee2e6; padding: 15px; margin-bottom: 20px;'
+    'style' => 'background: var(--bs-tertiary-bg, #f8f9fa); border-bottom: 1px solid var(--bs-border-color, #dee2e6); padding: 15px; margin-bottom: 20px;'
 ]);
 
 echo Html::beginTag('div', ['class' => 'd-flex align-items-center justify-content-between']);
@@ -904,23 +904,6 @@ window.bulkDeleteFiles = function() {
     if (typeof window.restoreBulkSelection === 'function') {
         window.restoreBulkSelection();
     }
-});
-
-\$('.toggle-folders').on('click', function () {
-    \$('#folder-list').toggle();
-    const icon = \$(this).find('.toggle-icon-folders');
-    const isOpen = \$('#folder-list').is(':visible');
-    localStorage.setItem('folderListOpen', isOpen);
-    icon.toggleClass('fa-caret-down fa-caret-right');
-});
-
-\$('.toggle-files').on('click', function () {
-    \$('#file-list').toggle();
-    \$('.files-section.list-view >.file-card.file-card-header').toggle();
-    const icon = \$(this).find('.toggle-icon-files');
-    const isOpen = \$('#file-list').is(':visible');
-    localStorage.setItem('fileListOpen', isOpen);
-    icon.toggleClass('fa-caret-down fa-caret-right');
 });
 
 JS);

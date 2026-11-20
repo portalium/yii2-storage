@@ -169,6 +169,7 @@ class FileBrowserController extends Controller
             $model = new Storage();
             $searchModel = new StorageSearch();
             $dataProvider = $searchModel->search(Yii::$app->request->queryParams);
+            $dataProvider->query->andWhere(['id_workspace' => Yii::$app->workspace->id]);
 
             return $this->render('index', [
                 'dataProvider' => $dataProvider,
@@ -191,7 +192,7 @@ class FileBrowserController extends Controller
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
         $model = Storage::findOne($id);
-        if (!$model) {
+        if (!$model || !\portalium\storage\helpers\StorageFileServer::canView($model)) {
             return "None";
         }
         return $model->name;

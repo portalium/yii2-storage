@@ -103,3 +103,28 @@ function handleCopyLink(button) {
         button.classList.add('btn-outline-secondary');
     }, 2000);
 }
+
+// "Your Folders" / "Your Files" headers fold their list. Bound once on the document, because the
+// file picker loads the list over AJAX where the view's own inline script never runs, and pjax
+// replaces the headers on every navigation.
+if (!window._storageSectionToggleBound) {
+    window._storageSectionToggleBound = true;
+
+    $(document).on('click', '.toggle-folders', function () {
+        const $list = $(this).closest('.folders-section').find('#folder-list');
+        $list.toggle();
+        localStorage.setItem('folderListOpen', $list.is(':visible'));
+        $(this).find('.toggle-icon-folders').toggleClass('fa-caret-down fa-caret-right');
+    });
+
+    $(document).on('click', '.toggle-files', function () {
+        const $section = $(this).closest('.files-section');
+        const $list = $section.find('#file-list');
+        $list.toggle();
+        if ($section.hasClass('list-view')) {
+            $section.children('.file-card-header').toggle();
+        }
+        localStorage.setItem('fileListOpen', $list.is(':visible'));
+        $(this).find('.toggle-icon-files').toggleClass('fa-caret-down fa-caret-right');
+    });
+}

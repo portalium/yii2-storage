@@ -1,5 +1,16 @@
 var currentDirectoryId = null;
-var currentIsPicker = $("#searchFileInput").data("is-picker") === 1;
+// The picker modal is added to the page after this file has run, so the
+// flag is read at use time; a value fixed at load left uploads and folder
+// changes inside the picker reloading the plain storage list.
+Object.defineProperty(window, "currentIsPicker", {
+  configurable: true,
+  get: function () {
+    return (
+      document.getElementById("file-picker-modal") !== null ||
+      $("#searchFileInput").data("is-picker") === 1
+    );
+  },
+});
 var searchTimer;
 var isSearching = false;
 var originalUrl = window.location.href;

@@ -21,9 +21,13 @@ $this->registerCss(
         padding: 10px;
     }
     .storage-item:hover {
-        background-color: #f5f5f5;
+        background-color: var(--nv-surface-muted, #f5f5f5);
     }
     
+    [data-bs-theme=dark] .storage-upload-label {
+        color: var(--nv-muted) !important;
+    }
+
     .storage-item.selected-item {
         background-color: #78D56E;
     }
@@ -137,7 +141,7 @@ if ($isPicker) {
     echo Html::button(
         '<span style="display: inline-flex; align-items: center;">
             <i class="fa fa-upload" style="font-size: 18px; margin-right: 5px;"></i>
-            <span style="font-size: 12px; color: #555555; font-family: Arial, sans-serif;">' . Module::t('Upload') . '</span>
+            <span class="storage-upload-label" style="font-size: 12px; color: #555555; font-family: Arial, sans-serif;">' . Module::t('Upload') . '</span>
         </span>',
         [
             'class' => 'btn btn-success',
@@ -168,7 +172,7 @@ if ($isPicker) {
                 Html::button(
                     '<span style="display: inline-flex; align-items: center;">
                         <i class="fa fa-upload" style="font-size: 18px; margin-right: 5px;"></i>
-                        <span style="font-size: 12px; color: #555555; font-family: Arial, sans-serif;">' . Module::t('Upload') . '</span>
+                        <span class="storage-upload-label" style="font-size: 12px; color: #555555; font-family: Arial, sans-serif;">' . Module::t('Upload') . '</span>
                     </span>',
                     [
                         'class' => 'btn btn-success',
