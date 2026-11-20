@@ -3,6 +3,8 @@
 namespace portalium\storage\helpers;
 
 use Yii;
+use portalium\base\Event;
+use portalium\storage\components\TokenAccessEvent;
 use portalium\storage\Module;
 use portalium\storage\models\Storage;
 use portalium\storage\models\StorageShare;
@@ -53,11 +55,14 @@ class StorageFileServer
             || Yii::$app->workspace->can('storage', $permPrefix . 'DownloadFile', ['model' => $folder])
             || $folder->id_user === Yii::$app->user->id
             || StorageShare::hasAccess(Yii::$app->user->id, null, $folder, StorageShare::PERMISSION_VIEW)
-            || self::hasValidAppToken($appToken);
+            || self::tokenGrants($appToken, $folder);
 
         if (!$canAccess) {
             throw new ForbiddenHttpException(Module::t('You do not have permission to access this folder.'));
         }
+
+        // The session lock would otherwise hold every other request of this user while the ZIP is built.
+        Yii::$app->session->close();
 
         try {
             $tmpZip = StorageZipHelper::buildZip($folder);
@@ -89,20 +94,16 @@ class StorageFileServer
         $permPrefix = $options['permPrefix'] ?? 'storageWebDefault';
         $appToken   = $options['appToken'] ?? null;
 
-        // Public files are accessible without any permission check
-        if ($file->access !== Storage::ACCESS_PUBLIC) {
-            $canAccess = Yii::$app->user->can($permPrefix . 'GetFile', ['model' => $file])
-                || Yii::$app->user->can($permPrefix . 'GetFileOwn', ['model' => $file])
-                || Yii::$app->workspace->can('storage', $permPrefix . 'GetFile', ['model' => $file])
-                || StorageShare::hasAccess(Yii::$app->user->id, $file, null, StorageShare::PERMISSION_VIEW)
-                || self::hasValidAppToken($appToken);
-
-            if (!$canAccess) {
-                throw new ForbiddenHttpException(Module::t('You do not have permission to access this file.'));
-            }
+        if (!self::canView($file, $permPrefix, $appToken)) {
+            throw new ForbiddenHttpException(Module::t('You do not have permission to access this file.'));
         }
 
+        // Resolved first: a workspace provider reads the active workspace from the session.
         $provider = $file->getProvider();
+
+        // Nothing below reads or writes the session. Closing it here releases the session lock before the bytes are
+        // fetched from a remote provider; held until sendFile(), it made a page's images load one at a time.
+        Yii::$app->session->close();
 
         if ($thumb) {
             // Generating a thumbnail means several provider round trips
@@ -186,11 +187,40 @@ class StorageFileServer
     // Internals
     // ─────────────────────────────────────────────────────────────────────────
 
-    private static function hasValidAppToken(?string $token): bool
+    /**
+     * Whether the current user (or the given app key) may read this file: public files, the
+     * GetFile permission on the record, a view share, or a token a module grants (tokenGrants).
+     */
+    public static function canView(Storage $file, string $permPrefix = 'storageWebDefault', ?string $appToken = null): bool
     {
-        if ($token === null) {
-            return false;
+        return (int) $file->access === Storage::ACCESS_PUBLIC
+            || Yii::$app->user->can($permPrefix . 'GetFile', ['model' => $file])
+            || Yii::$app->user->can($permPrefix . 'GetFileOwn', ['model' => $file])
+            || Yii::$app->workspace->can('storage', $permPrefix . 'GetFile', ['model' => $file])
+            || StorageShare::hasAccess(Yii::$app->user->id, $file, null, StorageShare::PERMISSION_VIEW)
+            || self::tokenGrants($appToken, $file);
+    }
+
+    /**
+     * Whether a non-user token (an app key, for instance) may read the item. Storage decides nothing
+     * itself: the modules that know the token answer Module::EVENT_TOKEN_ACCESS.
+     */
+    public static function tokenGrants(?string $token, Storage $item): bool
+    {
+        return self::tokenAccess($token, $item)->granted;
+    }
+
+    /**
+     * Asks the modules about a non-user token; with $item null, only whether they recognize it.
+     */
+    public static function tokenAccess(?string $token, ?Storage $item = null): TokenAccessEvent
+    {
+        $event = new TokenAccessEvent(['token' => $token, 'item' => $item]);
+        if ($token === null || $token === '') {
+            return $event;
         }
-        return \novavision\app\models\App::find()->where(['api_key' => $token])->exists();
+        Event::trigger(array_filter(Yii::$app->getModules(), 'is_object'), Module::EVENT_TOKEN_ACCESS, $event);
+
+        return $event;
     }
 }

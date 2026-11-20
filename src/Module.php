@@ -8,6 +8,8 @@ class Module extends \portalium\base\Module
 {
     const EVENT_BEFORE_DELETE = 'storage-before-delete';
 
+    public const EVENT_TOKEN_ACCESS = 'storage-token-access';
+
     public $apiRules = [
         [
             'class' => 'yii\rest\UrlRule',

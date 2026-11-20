@@ -2,7 +2,6 @@
 
 namespace portalium\storage\controllers\api;
 
-use novavision\app\models\App;
 use Yii;
 use portalium\storage\Module;
 use portalium\storage\models\Storage;
@@ -68,28 +67,17 @@ class DefaultController extends RestActiveController
                 
                 // If file is private (or not found), require authentication
                 if (!$file || $file->access == Storage::ACCESS_PRIVATE) {
-                    // Try to get token from multiple sources
-                    $token = Yii::$app->request->get('access-token') 
-                          ?: Yii::$app->request->get('access_token')
-                          ?: Yii::$app->request->getHeaders()->get('Authorization');
-                    
-                    // If Authorization header exists, extract token
-                    if ($token && strpos($token, 'Bearer ') === 0) {
-                        $token = substr($token, 7); // Remove "Bearer " prefix
-                    }
-                    
+                    $token = $this->requestToken();
+
                     if ($token) {
                         // Try to authenticate using the token
                         $user = \portalium\user\models\User::findIdentityByAccessToken($token);
                         if ($user) {
                             Yii::$app->user->login($user);
                         } else {
-                            // Check if it's an app token
-                            $appModel = App::find()->where(['api_key' => $token])->one();
-                            if (!$appModel) {
+                            if (!\portalium\storage\helpers\StorageFileServer::tokenAccess($token)->recognized) {
                                 throw new \yii\web\UnauthorizedHttpException(Module::t('Invalid access token.'));
                             }
-                            // App token is valid, will be checked in action
                         }
                     } else {
                         // No token provided for private file
@@ -150,17 +138,11 @@ class DefaultController extends RestActiveController
             \portalium\storage\models\StorageShare::PERMISSION_VIEW
         );
 
-        if (!$hasGlobalPermission && !$hasSharePermission) {
-            $appModel = App::find()->where(['api_key' => Yii::$app->request->get('access-token')])->one();
-            if (!$appModel)
-                throw new \yii\web\ForbiddenHttpException(Module::t('You do not have permission to view this storage.'));
-        }
-
-        // Additional check for private files
-        $isOwner = $model->id_user == \Yii::$app->user->id;
-
-        if (!$isOwner && !$hasGlobalPermission && !$hasSharePermission && (!isset($appModel) || $appModel === null)) {
-            throw new \yii\web\ForbiddenHttpException(Module::t('You do not have permission to view this private file.'));
+        if (
+            !$hasGlobalPermission && !$hasSharePermission
+            && !\portalium\storage\helpers\StorageFileServer::tokenGrants($this->requestToken(), $model)
+        ) {
+            throw new \yii\web\ForbiddenHttpException(Module::t('You do not have permission to view this storage.'));
         }
 
         return $model;
@@ -387,8 +369,24 @@ class DefaultController extends RestActiveController
         return \portalium\storage\helpers\StorageFileServer::serve($model, [
             'thumb'      => Yii::$app->request->get('type') === 'thumb',
             'permPrefix' => 'storageApiDefault',
-            'appToken'   => Yii::$app->request->get('access-token'),
+            'appToken'   => $this->requestToken(),
         ]);
+    }
+
+    /**
+     * The token of the request, wherever it was sent: access-token / access_token query parameter or an
+     * "Authorization: Bearer" header. beforeAction and the actions read it from the same place.
+     */
+    private function requestToken(): ?string
+    {
+        $token = Yii::$app->request->get('access-token')
+            ?: Yii::$app->request->get('access_token')
+            ?: Yii::$app->request->getHeaders()->get('Authorization');
+        if (is_string($token) && strpos($token, 'Bearer ') === 0) {
+            $token = substr($token, 7);
+        }
+
+        return is_string($token) && $token !== '' ? $token : null;
     }
 
     protected function findModel($id)
