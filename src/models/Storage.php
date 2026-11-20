@@ -181,31 +181,78 @@ class Storage extends \yii\db\ActiveRecord
             return false;
         }
 
-        $thumbPath = tempnam(sys_get_temp_dir(), 'thumb_');
-        $generated = false;
-
         try {
-            $generated = (bool) $this->generateThumbnail($sourcePath, $thumbPath);
-
-            if ($generated && $provider->write($thumbName, $thumbPath)) {
-                $this->thumbnail = $thumbName;
-                $this->save(false, ['thumbnail']);
-            } else {
-                $generated = false;
-            }
-        } catch (\Throwable $e) {
-            Yii::error('Thumbnail generation failed for storage ' . $this->id_storage . ': ' . $e->getMessage(), __METHOD__);
-            $generated = false;
+            return $this->writeThumbnailFrom($sourcePath, $provider, $thumbName);
         } finally {
             if ($sourceIsTemp && is_file($sourcePath)) {
                 @unlink($sourcePath);
             }
+        }
+    }
+
+    /**
+     * Thumbnail of a freshly uploaded raster image, made from the uploaded file itself: on a remote provider this
+     * costs one small extra write instead of the download ensureThumbnail() needs later. Upload paths outside the
+     * storage module (datasets, device and flow outputs) left every image without one, so `type=thumb` served the
+     * original. A failure only leaves the thumbnail empty; the upload stands and `storage/thumbnail/generate` retries.
+     *
+     * @param \portalium\storage\providers\StorageProviderInterface $provider the provider the file was written to
+     * @return bool
+     */
+    private function thumbnailFromUpload($provider)
+    {
+        if (!$this->isThumbnailable() || !extension_loaded('imagick')) {
+            return false;
+        }
+
+        $sourceIsTemp = false;
+        $sourcePath = ($this->file && is_file($this->file->tempName))
+            ? $this->file->tempName
+            : $provider->localCopy($this->name, $sourceIsTemp);
+
+        if ($sourcePath === false) {
+            return false;
+        }
+
+        try {
+            return $this->writeThumbnailFrom($sourcePath, $provider, 'thumb_' . $this->name);
+        } finally {
+            if ($sourceIsTemp && is_file($sourcePath)) {
+                @unlink($sourcePath);
+            }
+        }
+    }
+
+    /**
+     * Writes the thumbnail of a local image file to the provider and records it on this row.
+     *
+     * @param string $sourcePath local path of the original bytes
+     * @param \portalium\storage\providers\StorageProviderInterface $provider
+     * @param string $thumbName provider key of the thumbnail
+     * @return bool
+     */
+    private function writeThumbnailFrom($sourcePath, $provider, $thumbName)
+    {
+        $thumbPath = tempnam(sys_get_temp_dir(), 'thumb_');
+
+        try {
+            if (!$this->generateThumbnail($sourcePath, $thumbPath) || !$provider->write($thumbName, $thumbPath)) {
+                return false;
+            }
+
+            $this->thumbnail = $thumbName;
+            $this->save(false, ['thumbnail']);
+
+            return true;
+        } catch (\Throwable $e) {
+            Yii::error('Thumbnail generation failed for storage ' . $this->id_storage . ': ' . $e->getMessage(), __METHOD__);
+
+            return false;
+        } finally {
             if (is_file($thumbPath)) {
                 @unlink($thumbPath);
             }
         }
-
-        return $generated;
     }
 
     /**
@@ -823,6 +870,8 @@ class Storage extends \yii\db\ActiveRecord
 
             return false;
         }
+
+        $this->thumbnailFromUpload($provider);
 
         return true;
     }

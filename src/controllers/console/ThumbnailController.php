@@ -27,6 +27,11 @@ class ThumbnailController extends Controller
      */
     public $dryRun = false;
 
+    /**
+     * @var int Rows loaded per page. Suite had 48k pending rows; loading them at once does not fit memory_limit.
+     */
+    public static $pageSize = 200;
+
     public function options($actionID)
     {
         return array_merge(parent::options($actionID), [
@@ -73,27 +78,22 @@ class ThumbnailController extends Controller
             return ExitCode::CONFIG;
         }
 
-        $query = $this->findPending();
+        $pending = (int) $this->findPending()->count();
 
-        if ($this->limit > 0) {
-            $query->limit((int) $this->limit);
-        }
-
-        $records = $query->all();
-
-        if (empty($records)) {
+        if ($pending === 0) {
             $this->stdout("Nothing to do.\n", Console::FG_GREEN);
 
             return ExitCode::OK;
         }
 
-        $this->stdout(count($records) . " file(s) to process.\n\n");
+        $limit = (int) $this->limit;
+        $this->stdout(($limit > 0 ? min($limit, $pending) : $pending) . " file(s) to process.\n\n");
 
         $done = 0;
         $skipped = 0;
         $failed = 0;
 
-        foreach ($records as $record) {
+        foreach ($this->pendingPages($limit) as $record) {
             // The pending query filters on the stored mime type, but a record
             // can still be unthumbnailable for reasons only the model knows.
             if (!$record->isThumbnailable()) {
@@ -122,6 +122,41 @@ class ThumbnailController extends Controller
         $this->stdout("generated: {$done}  skipped: {$skipped}  failed: {$failed}\n", Console::BOLD);
 
         return ExitCode::OK;
+    }
+
+    /**
+     * Pending records newest first, one page at a time, each page below the last id seen. A record whose thumbnail
+     * fails stays pending, so asking again from the top would hand it back first; walking below it moves on.
+     *
+     * @param int $limit stop after this many records, 0 for all
+     * @return \Generator|Storage[]
+     */
+    private function pendingPages($limit)
+    {
+        $seen = 0;
+        $belowId = null;
+
+        while ($limit <= 0 || $seen < $limit) {
+            $size = $limit > 0 ? min(static::$pageSize, $limit - $seen) : static::$pageSize;
+            $query = $this->findPending()->limit($size);
+
+            if ($belowId !== null) {
+                $query->andWhere(['<', 'id_storage', $belowId]);
+            }
+
+            $records = $query->all();
+
+            if (empty($records)) {
+                return;
+            }
+
+            foreach ($records as $record) {
+                $seen++;
+                $belowId = (int) $record->id_storage;
+
+                yield $record;
+            }
+        }
     }
 
     /**

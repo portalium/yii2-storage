@@ -48,6 +48,15 @@ class S3Provider implements StorageProviderInterface
 
     const MULTIPART_PART_SIZE = 32 * 1024 * 1024;
 
+    /** Keys kept on the server's disk after the first read: thumbnails, small and read on every list page. */
+    const READ_CACHE_PREFIX = 'thumb_';
+
+    /**
+     * @var string|null Directory (alias allowed) for the kept thumbnails; null keeps nothing. Suite's bucket is on
+     * another continent than the server, so every thumbnail read waited 140-576 ms for its first byte.
+     */
+    public static $readCachePath = '@runtime/storage-cache';
+
     /**
      * Every S3-compatible provider identifier this class can serve.
      */
@@ -295,6 +304,7 @@ class S3Provider implements StorageProviderInterface
         }
 
         unset($this->existsCache[$key], $this->sizeCache[$key]);
+        $this->forgetCached($key);
 
         return true;
     }
@@ -341,6 +351,7 @@ class S3Provider implements StorageProviderInterface
         }
 
         unset($this->existsCache[$key], $this->sizeCache[$key]);
+        $this->forgetCached($key);
 
         return true;
     }
@@ -413,6 +424,7 @@ class S3Provider implements StorageProviderInterface
         }
 
         unset($this->existsCache[$destKey], $this->sizeCache[$destKey]);
+        $this->forgetCached($destKey);
 
         return true;
     }
@@ -420,13 +432,26 @@ class S3Provider implements StorageProviderInterface
     public function localCopy(string $key, ?bool &$isTemporary = null)
     {
         $isTemporary = true;
+        $cached = $this->readCacheFile($key);
+
+        if ($cached !== null && is_file($cached)) {
+            $isTemporary = false;
+
+            return $cached;
+        }
+
         $stream = $this->readStream($key);
 
         if ($stream === false) {
             return false;
         }
 
-        $tmpPath = tempnam(sys_get_temp_dir(), 'storage_');
+        $tmpPath = $cached !== null ? @tempnam(dirname($cached), 'dl_') : false;
+
+        if ($tmpPath === false) {
+            $cached = null;
+            $tmpPath = tempnam(sys_get_temp_dir(), 'storage_');
+        }
 
         if ($tmpPath === false) {
             fclose($stream);
@@ -437,7 +462,7 @@ class S3Provider implements StorageProviderInterface
         // Preserve the extension so Imagick and ZipArchive behave as they do locally.
         $extension = pathinfo($key, PATHINFO_EXTENSION);
 
-        if ($extension !== '') {
+        if ($extension !== '' && $cached === null) {
             $withExtension = $tmpPath . '.' . $extension;
 
             if (@rename($tmpPath, $withExtension)) {
@@ -465,6 +490,50 @@ class S3Provider implements StorageProviderInterface
             return false;
         }
 
+        if ($cached !== null) {
+            // Renamed into place so a concurrent reader never sees half a file; tempnam() made it owner-only.
+            @chmod($tmpPath, 0644);
+            if (@rename($tmpPath, $cached)) {
+                $isTemporary = false;
+
+                return $cached;
+            }
+            @unlink($tmpPath);
+
+            return false;
+        }
+
         return $tmpPath;
+    }
+
+    /**
+     * Where the kept copy of $key lives, or null when the key is not kept. Creates the directory.
+     */
+    private function readCacheFile(string $key): ?string
+    {
+        if (static::$readCachePath === null || strncmp($key, self::READ_CACHE_PREFIX, strlen(self::READ_CACHE_PREFIX)) !== 0) {
+            return null;
+        }
+        $dir = Yii::getAlias(static::$readCachePath, false);
+
+        if ($dir === false || (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir))) {
+            return null;
+        }
+        $extension = strtolower(pathinfo($key, PATHINFO_EXTENSION));
+
+        return $dir . '/' . sha1($this->getBucket() . "\0" . $this->getObjectKey($key))
+            . (preg_match('/^[a-z0-9]{1,8}$/', $extension) ? '.' . $extension : '');
+    }
+
+    /**
+     * Drops the kept copy of $key after it was written, copied over or deleted.
+     */
+    private function forgetCached(string $key): void
+    {
+        $cached = $this->readCacheFile($key);
+
+        if ($cached !== null) {
+            @unlink($cached);
+        }
     }
 }
