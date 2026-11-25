@@ -519,7 +519,8 @@ echo ListView::widget([
         $hasGlobalDeletePerm = Yii::$app->user->can('storageWebDefaultDeleteFile') || Yii::$app->workspace->can('storage', 'storageWebDefaultDeleteFile', ['model' => $model]);
         
         // Check share permissions
-        $hasViewPermission = $isOwner || Yii::$app->user->can('storageWebDefaultIndex') || \portalium\storage\models\StorageShare::hasAccess(
+        $hasViewPermission = $isOwner || Yii::$app->user->can('storageWebDefaultIndex')
+            || Yii::$app->workspace->can('storage', 'storageWebDefaultIndex', ['model' => $model]) || \portalium\storage\models\StorageShare::hasAccess(
             Yii::$app->user->id, 
             $model, 
             null, 
