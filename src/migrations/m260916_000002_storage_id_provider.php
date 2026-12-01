@@ -31,6 +31,8 @@ class m260916_000002_storage_id_provider extends Migration
                 'SET NULL',
                 'CASCADE'
             );
+        } else {
+            $this->repointProviderForeignKey($storageTable, $providerTable);
         }
 
         $disks = $this->db->createCommand(
@@ -71,6 +73,42 @@ class m260916_000002_storage_id_provider extends Migration
         $this->dropColumn($storageTable, 'id_provider');
 
         $this->delete('{{%' . Module::$tablePrefix . 'provider}}', ['id_workspace' => null]);
+    }
+
+    private function repointProviderForeignKey(string $storageTable, string $providerTable): void
+    {
+        $schema = $this->db->schema;
+        $providerName = $schema->getRawTableName($providerTable);
+        $hasTarget = false;
+
+        foreach ($this->db->getTableSchema($storageTable, true)->foreignKeys as $name => $foreignKey) {
+            if (!array_key_exists('id_provider', $foreignKey)) {
+                continue;
+            }
+            if ($foreignKey[0] === $providerName) {
+                $hasTarget = true;
+                continue;
+            }
+            $this->dropForeignKey($name, $storageTable);
+        }
+
+        if ($hasTarget) {
+            return;
+        }
+
+        $this->execute(
+            "UPDATE {$storageTable} SET id_provider = NULL WHERE id_provider IS NOT NULL"
+            . " AND id_provider NOT IN (SELECT id_provider FROM {$providerTable})"
+        );
+        $this->addForeignKey(
+            'fk_storage_storage_provider',
+            $storageTable,
+            'id_provider',
+            $providerTable,
+            'id_provider',
+            'SET NULL',
+            'CASCADE'
+        );
     }
 
     private function readLegacyS3Config(): array
