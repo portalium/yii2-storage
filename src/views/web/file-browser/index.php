@@ -140,8 +140,8 @@ if ($isPicker) {
     echo $this->render('_search', ['model' => $searchModel, 'name' => $name, 'isPicker' => $isPicker, 'manage'=>$manage]);
     echo Html::button(
         '<span style="display: inline-flex; align-items: center;">
-            <i class="fa fa-upload" style="font-size: 18px; margin-right: 5px;"></i>
-            <span class="storage-upload-label" style="font-size: 12px; color: #555555; font-family: Arial, sans-serif;">' . Module::t('Upload') . '</span>
+            <i class="fa fa-upload" style="font-size: var(--nv-text-xl, 18px); margin-right: 5px;"></i>
+            <span class="storage-upload-label" style="font-size: var(--nv-text-sm, 12px); color: #555555; font-family: inherit;">' . Module::t('Upload') . '</span>
         </span>',
         [
             'class' => 'btn btn-success',
@@ -155,7 +155,7 @@ if ($isPicker) {
         'class' => 'btn btn-success',
         'role' => 'status',
         'aria-hidden' => 'true',
-        'style' => 'display:none; float:right; margin-bottom: -2px; font-size: small;'
+        'style' => 'display:none; float:right; margin-bottom: -2px; font-size: var(--nv-text-base, 13px);'
     ]);
     
     echo '</div>';
@@ -171,8 +171,8 @@ if ($isPicker) {
                 $this->render('_search', ['model' => $searchModel, 'name' => $name, 'isPicker' => $isPicker, 'manage'=>$manage]),
                 Html::button(
                     '<span style="display: inline-flex; align-items: center;">
-                        <i class="fa fa-upload" style="font-size: 18px; margin-right: 5px;"></i>
-                        <span class="storage-upload-label" style="font-size: 12px; color: #555555; font-family: Arial, sans-serif;">' . Module::t('Upload') . '</span>
+                        <i class="fa fa-upload" style="font-size: var(--nv-text-xl, 18px); margin-right: 5px;"></i>
+                        <span class="storage-upload-label" style="font-size: var(--nv-text-sm, 12px); color: #555555; font-family: inherit;">' . Module::t('Upload') . '</span>
                     </span>',
                     [
                         'class' => 'btn btn-success',
@@ -314,7 +314,7 @@ if ($isPicker) {
     echo Html::button(Module::t('Select File'), ['class' => 'btn btn-primary', 'style' => 'max-width: 130px;', 'id' => 'file-picker-button' . $name]);
 
     echo Html::beginTag('div', ['id' => 'file-picker-input-check-selected' . $name, 'style' => 'display:none; margin-left: 5px; cursor:pointer;']);
-    echo Html::tag('div', '', ['class' => 'col-6 fa fa-info-circle', 'style' => 'color:#28a745; font-size:24px; margin-top:7px;', 'id' => 'file-picker-input-check-selected-name' . $name]);
+    echo Html::tag('div', '', ['class' => 'col-6 fa fa-info-circle', 'style' => 'color:#28a745; font-size:var(--nv-text-3xl, 24px); margin-top:7px;', 'id' => 'file-picker-input-check-selected-name' . $name]);
     
     echo Html::endTag('div');
     echo Html::endTag('div');

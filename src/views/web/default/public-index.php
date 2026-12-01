@@ -25,7 +25,7 @@ $this->registerJsVar('currentFileExtensions', '');
 ?>
 <div class="file-manager">
     <div class="alert alert-info d-flex align-items-center mb-4">
-        <i class="fa fa-info-circle me-3" style="font-size: 1.5rem;"></i>
+        <i class="fa fa-info-circle me-3" style="font-size: var(--nv-text-2xl, 20px);"></i>
         <div>
             <strong><?= Module::t('Public Shared Folder') ?></strong><br>
             <?= Module::t('You are viewing a folder shared via public link. You can browse the contents and download files.') ?>

@@ -1,6 +1,7 @@
 <?php
 
 use portalium\storage\Module;
+use portalium\storage\controllers\web\ProviderController;
 use portalium\storage\models\StorageProvider;
 use portalium\theme\widgets\ActionColumn;
 use portalium\theme\widgets\GridView;
@@ -58,7 +59,7 @@ $systemProviderId = (int) Yii::$app->setting->getValue('storage::system_provider
             [
                 'label' => Module::t('Files'),
                 'value' => function ($model) {
-                    return $model->getFileCount();
+                    return ProviderController::canSeeFileCount($model) ? $model->getFileCount() : '—';
                 },
             ],
             [
@@ -85,6 +86,14 @@ $systemProviderId = (int) Yii::$app->setting->getValue('storage::system_provider
             [
                 'class' => ActionColumn::class,
                 'template' => '{update} {delete}',
+                'visibleButtons' => [
+                    'update' => function ($model) {
+                        return ProviderController::canUpdate($model);
+                    },
+                    'delete' => function ($model) {
+                        return ProviderController::canDelete($model);
+                    },
+                ],
             ],
         ],
     ]); ?>

@@ -25,7 +25,7 @@ class ProviderController extends WebController
     const SCOPE_WORKSPACE = 'workspace';
 
     /**
-     * Providers the current workspace may use: its own plus the site's.
+     * The current workspace's providers; the site administrator also sees the site's.
      */
     public function actionIndex()
     {
@@ -36,8 +36,10 @@ class ProviderController extends WebController
             throw new ForbiddenHttpException(Module::t('You are not allowed to access this page.'));
         }
 
-        $query = StorageProvider::find()
-            ->where(['or', ['id_workspace' => null], ['id_workspace' => Yii::$app->workspace->id]]);
+        // Site providers are a site-wide setting: only the site administrator sees them next to the workspace's own.
+        $query = self::canSeeSystemProviders()
+            ? StorageProvider::find()->where(['or', ['id_workspace' => null], ['id_workspace' => Yii::$app->workspace->id]])
+            : StorageProvider::find()->where(['id_workspace' => Yii::$app->workspace->id]);
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query->orderBy(['id_workspace' => SORT_ASC, 'name' => SORT_ASC]),
@@ -97,11 +99,7 @@ class ProviderController extends WebController
     {
         $model = $this->findModel($id);
 
-        if (
-            !Yii::$app->user->can('storageWebProviderUpdate')
-            && !Yii::$app->user->can('storageWebProviderUpdateOwn', ['model' => $model])
-            && !Yii::$app->workspace->can('storage', 'storageWebProviderUpdate', ['model' => $model])
-        ) {
+        if (!self::canUpdate($model)) {
             throw new ForbiddenHttpException(Module::t('You are not allowed to access this page.'));
         }
 
@@ -118,11 +116,7 @@ class ProviderController extends WebController
     {
         $model = $this->findModel($id);
 
-        if (
-            !Yii::$app->user->can('storageWebProviderDelete')
-            && !Yii::$app->user->can('storageWebProviderDeleteOwn', ['model' => $model])
-            && !Yii::$app->workspace->can('storage', 'storageWebProviderDelete', ['model' => $model])
-        ) {
+        if (!self::canDelete($model)) {
             throw new ForbiddenHttpException(Module::t('You are not allowed to access this page.'));
         }
 
@@ -267,6 +261,44 @@ class ProviderController extends WebController
         }
 
         return $model->save(false);
+    }
+
+    /**
+     * Whether the caller may edit the provider. A site provider (no workspace) passes only a global permission:
+     * the workspace check refuses a record outside the current workspace.
+     */
+    public static function canUpdate(StorageProvider $model): bool
+    {
+        return Yii::$app->user->can('storageWebProviderUpdate')
+            || Yii::$app->user->can('storageWebProviderUpdateOwn', ['model' => $model])
+            || Yii::$app->workspace->can('storage', 'storageWebProviderUpdate', ['model' => $model]);
+    }
+
+    /**
+     * Whether the caller may delete the provider; same rule as canUpdate().
+     */
+    public static function canDelete(StorageProvider $model): bool
+    {
+        return Yii::$app->user->can('storageWebProviderDelete')
+            || Yii::$app->user->can('storageWebProviderDeleteOwn', ['model' => $model])
+            || Yii::$app->workspace->can('storage', 'storageWebProviderDelete', ['model' => $model]);
+    }
+
+    /**
+     * Whether the caller may see how many files the provider holds. A site provider holds every workspace's files,
+     * so its count is shown only to those who may list every provider.
+     */
+    public static function canSeeFileCount(StorageProvider $model): bool
+    {
+        return !$model->isSystem() || self::canSeeSystemProviders();
+    }
+
+    /**
+     * Whether the caller may see the site's providers: only those who may list every provider (site administrator).
+     */
+    public static function canSeeSystemProviders(): bool
+    {
+        return Yii::$app->user->can('storageWebProviderManage');
     }
 
     /**

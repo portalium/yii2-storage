@@ -118,7 +118,7 @@ if ($isPicker) {
         } elseif ($mime == 'audio') {
             echo Html::tag('audio', Html::tag('source', '', ['src' => $path . $model->id_storage, 'type' => 'audio/mpeg']), ['controls' => '', 'preload' => 'auto', 'width' => '100%']);
         } else {
-            echo Html::tag('i', '', ['class' => 'fa fa-file-o', 'style' => 'display: flex; place-content: center; height: 100%; align-items: center; font-size: xxx-large;']);
+            echo Html::tag('i', '', ['class' => 'fa fa-file-o', 'style' => 'display: flex; place-content: center; height: 100%; align-items: center; font-size: var(--nv-icon-xl, 48px);']);
         }
         ?>
         <?php if ($isModal == 1) { ?>

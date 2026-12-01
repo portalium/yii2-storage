@@ -82,7 +82,7 @@ if ($hasManageAccess) {
     $totalCount = $directoryDataProvider->getTotalCount() + $fileDataProvider->getTotalCount();
     $totalSize = $model->getReadableDirectorySize();
     Panel::begin([
-        'title' => Html::tag('i', '', ['class' => 'fa fa-folder me-2 text-warning']) . Html::encode($model->name) . Html::tag('span', ' (' . $totalCount . ' ' . Module::t('items') . ', ' . $totalSize . ')', ['class' => 'text-muted ms-2', 'style' => 'font-size: 14px; font-weight: normal;']),
+        'title' => Html::tag('i', '', ['class' => 'fa fa-folder me-2 text-warning']) . Html::encode($model->name) . Html::tag('span', ' (' . $totalCount . ' ' . Module::t('items') . ', ' . $totalSize . ')', ['class' => 'text-muted ms-2', 'style' => 'font-size: var(--nv-text-md, 14px); font-weight: normal;']),
         'actions' => $actions 
     ]); ?>
     

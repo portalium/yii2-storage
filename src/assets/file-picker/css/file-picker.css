@@ -25,7 +25,7 @@
     align-items: center;
     gap: 6px;
     flex: 1 1 auto;
-    font-size: 0.875rem;
+    font-size: var(--nv-text-xs, 11px);
     color: var(--bs-secondary-color, #6c757d);
 }
 
@@ -59,7 +59,7 @@
 
 .file-picker-file .file-picker-file-icon {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--nv-text-lg, 16px);
 }
 
 .file-picker-file-name {
@@ -68,7 +68,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.875rem;
+    font-size: var(--nv-text-xs, 11px);
     color: var(--bs-body-color, #212529);
 }
 
