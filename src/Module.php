@@ -8,6 +8,8 @@ class Module extends \portalium\base\Module
 {
     const EVENT_BEFORE_DELETE = 'storage-before-delete';
 
+    public const EVENT_TOKEN_ACCESS = 'storage-token-access';
+
     public $apiRules = [
         [
             'class' => 'yii\rest\UrlRule',
@@ -25,6 +27,8 @@ class Module extends \portalium\base\Module
     public static $tablePrefix = 'storage_';
 
     public static $name = 'Storage';
+
+    public static $icon = 'hdd-o';
     public static $supportWorkspace = true;
     public static function moduleInit()
     {
@@ -56,6 +60,16 @@ class Module extends \portalium\base\Module
                     'menu' => 'web',
                     'type' => 'action',
                     'route' => '/storage/default/my-shares',
+                ],
+                [
+                    'menu' => 'web',
+                    'type' => 'action',
+                    'route' => '/storage/provider/index',
+                ],
+                [
+                    'menu' => 'web',
+                    'type' => 'action',
+                    'route' => '/storage/provider/manage',
                 ]
             ],
         ];
@@ -72,5 +86,7 @@ class Module extends \portalium\base\Module
         Event::on($this::className(), \portalium\workspace\Module::EVENT_ROLE_UPDATE_AFTER, [new TriggerActions(), 'onWorkspaceAvailableRoleUpdateAfter']);
 
         Event::on($this::className(), \portalium\workspace\Module::EVENT_USER_CREATE_AFTER, [new TriggerActions(), 'onWorkspaceUserCreateAfter']);
+
+        Event::on($this::className(), \portalium\user\Module::EVENT_USER_DELETE_BEFORE, [new TriggerActions(), 'onUserDeleteBefore']);
     }
 }

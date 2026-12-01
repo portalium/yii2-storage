@@ -82,7 +82,7 @@ if ($hasManageAccess) {
     $totalCount = $directoryDataProvider->getTotalCount() + $fileDataProvider->getTotalCount();
     $totalSize = $model->getReadableDirectorySize();
     Panel::begin([
-        'title' => Html::tag('i', '', ['class' => 'fa fa-folder me-2 text-warning']) . Html::encode($model->name) . Html::tag('span', ' (' . $totalCount . ' ' . Module::t('items') . ', ' . $totalSize . ')', ['class' => 'text-muted ms-2', 'style' => 'font-size: 14px; font-weight: normal;']),
+        'title' => Html::tag('i', '', ['class' => 'fa fa-folder me-2 text-warning']) . Html::encode($model->name) . Html::tag('span', ' (' . $totalCount . ' ' . Module::t('items') . ', ' . $totalSize . ')', ['class' => 'text-muted ms-2', 'style' => 'font-size: var(--nv-text-md, 14px); font-weight: normal;']),
         'actions' => $actions 
     ]); ?>
     
@@ -173,6 +173,7 @@ if ($hasManageAccess) {
                     '<div class="d-flex" style="gap: 10px;">{pagesizer}{pager}</div>' .
                     '</div>',
                 'customLayout' => true,
+                'pageSizer' => ['availableSizes' => [12 => 12, 24 => 24, 48 => 48]],
                 'emptyText' => Module::t('No files found.'),
                 'itemView' => function ($itemModel, $key, $index, $widget) use ($share, $hasEditAccess, $hasManageAccess) {
                     $content = Html::beginTag('div', [

@@ -10,16 +10,20 @@ use yii\helpers\Url;
 /**
  * My Shares View
  * @var $this yii\web\View
- * @var $fileShares array - Array of file shares
- * @var $directoryShares array - Array of directory shares
- * @var $fullStorageShares array - Array of full storage shares
+ * @var $fileShares portalium\data\ActiveDataProvider file shares
+ * @var $directoryShares portalium\data\ActiveDataProvider directory shares
+ * @var $fullStorageShares portalium\data\ActiveDataProvider full storage shares
+ * @var $activeTab string 'files', 'folders' or 'storage'
  */
 
 $this->title = Module::t('My Shares');
 $this->params['breadcrumbs'][] = ['label' => Module::t('Storage'), 'url' => ['index']];
 $this->params['breadcrumbs'][] = $this->title;
 
-$totalShares = count($fileShares) + count($directoryShares) + count($fullStorageShares);
+$fileCount = $fileShares->getTotalCount();
+$directoryCount = $directoryShares->getTotalCount();
+$fullStorageCount = $fullStorageShares->getTotalCount();
+$totalShares = $fileCount + $directoryCount + $fullStorageCount;
 
 ?>
 
@@ -48,7 +52,7 @@ $totalShares = count($fileShares) + count($directoryShares) + count($fullStorage
         <?= Html::beginTag('div', ['class' => 'col-md-3 col-6']) ?>
             <?= Html::beginTag('div', ['class' => 'card border-0 shadow-sm']) ?>
                 <?= Html::beginTag('div', ['class' => 'card-body text-center']) ?>
-                    <?= Html::tag('h3', count($fileShares), ['class' => 'mb-0 text-success']) ?>
+                    <?= Html::tag('h3', $fileCount, ['class' => 'mb-0 text-success']) ?>
                     <?= Html::tag('small', Module::t('Files'), ['class' => 'text-muted']) ?>
                 <?= Html::endTag('div') ?>
             <?= Html::endTag('div') ?>
@@ -56,7 +60,7 @@ $totalShares = count($fileShares) + count($directoryShares) + count($fullStorage
         <?= Html::beginTag('div', ['class' => 'col-md-3 col-6']) ?>
             <?= Html::beginTag('div', ['class' => 'card border-0 shadow-sm']) ?>
                 <?= Html::beginTag('div', ['class' => 'card-body text-center']) ?>
-                    <?= Html::tag('h3', count($directoryShares), ['class' => 'mb-0 text-warning']) ?>
+                    <?= Html::tag('h3', $directoryCount, ['class' => 'mb-0 text-warning']) ?>
                     <?= Html::tag('small', Module::t('Folders'), ['class' => 'text-muted']) ?>
                 <?= Html::endTag('div') ?>
             <?= Html::endTag('div') ?>
@@ -64,7 +68,7 @@ $totalShares = count($fileShares) + count($directoryShares) + count($fullStorage
         <?= Html::beginTag('div', ['class' => 'col-md-3 col-6']) ?>
             <?= Html::beginTag('div', ['class' => 'card border-0 shadow-sm']) ?>
                 <?= Html::beginTag('div', ['class' => 'card-body text-center']) ?>
-                    <?= Html::tag('h3', count($fullStorageShares), ['class' => 'mb-0 text-info']) ?>
+                    <?= Html::tag('h3', $fullStorageCount, ['class' => 'mb-0 text-info']) ?>
                     <?= Html::tag('small', Module::t('Full Storage'), ['class' => 'text-muted']) ?>
                 <?= Html::endTag('div') ?>
             <?= Html::endTag('div') ?>
@@ -76,28 +80,30 @@ $totalShares = count($fileShares) + count($directoryShares) + count($fullStorage
         'options' => ['class' => 'nav-tabs mb-4'],
         'items' => [
             [
-                'label' => Html::tag('i', '', ['class' => 'fa fa-file me-1']) . ' ' . Module::t('Files') . ' ' . Html::tag('span', count($fileShares), ['class' => 'badge bg-secondary']),
+                'label' => Html::tag('i', '', ['class' => 'fa fa-file me-1']) . ' ' . Module::t('Files') . ' ' . Html::tag('span', $fileCount, ['class' => 'badge bg-secondary']),
                 'url' => '#files-tab',
                 'linkOptions' => [
                     'data-bs-toggle' => 'tab',
                 ],
-                'active' => true,
+                'active' => $activeTab === 'files',
                 'encode' => false,
             ],
             [
-                'label' => Html::tag('i', '', ['class' => 'fa fa-folder me-1']) . ' ' . Module::t('Folders') . ' ' . Html::tag('span', count($directoryShares), ['class' => 'badge bg-secondary']),
+                'label' => Html::tag('i', '', ['class' => 'fa fa-folder me-1']) . ' ' . Module::t('Folders') . ' ' . Html::tag('span', $directoryCount, ['class' => 'badge bg-secondary']),
                 'url' => '#folders-tab',
                 'linkOptions' => [
                     'data-bs-toggle' => 'tab',
                 ],
+                'active' => $activeTab === 'folders',
                 'encode' => false,
             ],
             [
-                'label' => Html::tag('i', '', ['class' => 'fa fa-database me-1']) . ' ' . Module::t('Full Storage') . ' ' . Html::tag('span', count($fullStorageShares), ['class' => 'badge bg-secondary']),
+                'label' => Html::tag('i', '', ['class' => 'fa fa-database me-1']) . ' ' . Module::t('Full Storage') . ' ' . Html::tag('span', $fullStorageCount, ['class' => 'badge bg-secondary']),
                 'url' => '#storage-tab',
                 'linkOptions' => [
                     'data-bs-toggle' => 'tab',
                 ],
+                'active' => $activeTab === 'storage',
                 'encode' => false,
             ],
         ],
@@ -107,29 +113,29 @@ $totalShares = count($fileShares) + count($directoryShares) + count($fullStorage
     <?= Html::beginTag('div', ['class' => 'tab-content']) ?>
         
         <?php // Files Tab ?>
-        <?= Html::beginTag('div', ['class' => 'tab-pane fade show active', 'id' => 'files-tab']) ?>
-            <?php if (empty($fileShares)): ?>
+        <?= Html::beginTag('div', ['class' => 'tab-pane fade' . ($activeTab === 'files' ? ' show active' : ''), 'id' => 'files-tab']) ?>
+            <?php if ($fileCount == 0): ?>
                 <?= Html::tag('p', Module::t('No file shares yet.'), ['class' => 'text-muted text-center py-4']) ?>
             <?php else: ?>
-                <?php echo $this->render('_shares-table', ['shares' => $fileShares, 'type' => 'file']); ?>
+                <?php echo $this->render('_shares-table', ['dataProvider' => $fileShares, 'type' => 'file']); ?>
             <?php endif; ?>
         <?= Html::endTag('div') ?>
 
         <?php // Folders Tab ?>
-        <?= Html::beginTag('div', ['class' => 'tab-pane fade', 'id' => 'folders-tab']) ?>
-            <?php if (empty($directoryShares)): ?>
+        <?= Html::beginTag('div', ['class' => 'tab-pane fade' . ($activeTab === 'folders' ? ' show active' : ''), 'id' => 'folders-tab']) ?>
+            <?php if ($directoryCount == 0): ?>
                 <?= Html::tag('p', Module::t('No folder shares yet.'), ['class' => 'text-muted text-center py-4']) ?>
             <?php else: ?>
-                <?php echo $this->render('_shares-table', ['shares' => $directoryShares, 'type' => 'directory']); ?>
+                <?php echo $this->render('_shares-table', ['dataProvider' => $directoryShares, 'type' => 'directory']); ?>
             <?php endif; ?>
         <?= Html::endTag('div') ?>
 
         <?php // Full Storage Tab ?>
-        <?= Html::beginTag('div', ['class' => 'tab-pane fade', 'id' => 'storage-tab']) ?>
-            <?php if (empty($fullStorageShares)): ?>
+        <?= Html::beginTag('div', ['class' => 'tab-pane fade' . ($activeTab === 'storage' ? ' show active' : ''), 'id' => 'storage-tab']) ?>
+            <?php if ($fullStorageCount == 0): ?>
                 <?= Html::tag('p', Module::t('No full storage shares yet.'), ['class' => 'text-muted text-center py-4']) ?>
             <?php else: ?>
-                <?php echo $this->render('_shares-table', ['shares' => $fullStorageShares, 'type' => 'storage']); ?>
+                <?php echo $this->render('_shares-table', ['dataProvider' => $fullStorageShares, 'type' => 'storage']); ?>
             <?php endif; ?>
         <?= Html::endTag('div') ?>
 

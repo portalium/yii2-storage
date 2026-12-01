@@ -2,7 +2,6 @@
 
 namespace portalium\storage\controllers\api;
 
-use novavision\app\models\App;
 use Yii;
 use portalium\storage\Module;
 use portalium\storage\models\Storage;
@@ -28,6 +27,17 @@ class DefaultController extends RestActiveController
             'class' => \yii\data\ActiveDataFilter::class,
             'searchModel' => StorageSearch::class,
         ];
+
+        // Users with only the "Own" permission see just their own files and files in the active workspace.
+        $actions['index']['prepareSearchQuery'] = function ($query) {
+            if (!Yii::$app->user->can('storageApiDefaultIndex', ['id_module' => 'storage'])) {
+                $query->andWhere(['or',
+                    ['id_user' => Yii::$app->user->id],
+                    ['id_workspace' => Yii::$app->workspace->id],
+                ]);
+            }
+            return $query;
+        };
 
         // Unset default actions to use our custom ones with permission checks
         unset($actions['view']);
@@ -57,28 +67,17 @@ class DefaultController extends RestActiveController
                 
                 // If file is private (or not found), require authentication
                 if (!$file || $file->access == Storage::ACCESS_PRIVATE) {
-                    // Try to get token from multiple sources
-                    $token = Yii::$app->request->get('access-token') 
-                          ?: Yii::$app->request->get('access_token')
-                          ?: Yii::$app->request->getHeaders()->get('Authorization');
-                    
-                    // If Authorization header exists, extract token
-                    if ($token && strpos($token, 'Bearer ') === 0) {
-                        $token = substr($token, 7); // Remove "Bearer " prefix
-                    }
-                    
+                    $token = $this->requestToken();
+
                     if ($token) {
                         // Try to authenticate using the token
                         $user = \portalium\user\models\User::findIdentityByAccessToken($token);
                         if ($user) {
                             Yii::$app->user->login($user);
                         } else {
-                            // Check if it's an app token
-                            $appModel = App::find()->where(['api_key' => $token])->one();
-                            if (!$appModel) {
+                            if (!\portalium\storage\helpers\StorageFileServer::tokenAccess($token)->recognized) {
                                 throw new \yii\web\UnauthorizedHttpException(Module::t('Invalid access token.'));
                             }
-                            // App token is valid, will be checked in action
                         }
                     } else {
                         // No token provided for private file
@@ -139,17 +138,11 @@ class DefaultController extends RestActiveController
             \portalium\storage\models\StorageShare::PERMISSION_VIEW
         );
 
-        if (!$hasGlobalPermission && !$hasSharePermission) {
-            $appModel = App::find()->where(['api_key' => Yii::$app->request->get('access-token')])->one();
-            if (!$appModel)
-                throw new \yii\web\ForbiddenHttpException(Module::t('You do not have permission to view this storage.'));
-        }
-
-        // Additional check for private files
-        $isOwner = $model->id_user == \Yii::$app->user->id;
-
-        if (!$isOwner && !$hasGlobalPermission && !$hasSharePermission && (!isset($appModel) || $appModel === null)) {
-            throw new \yii\web\ForbiddenHttpException(Module::t('You do not have permission to view this private file.'));
+        if (
+            !$hasGlobalPermission && !$hasSharePermission
+            && !\portalium\storage\helpers\StorageFileServer::tokenGrants($this->requestToken(), $model)
+        ) {
+            throw new \yii\web\ForbiddenHttpException(Module::t('You do not have permission to view this storage.'));
         }
 
         return $model;
@@ -190,44 +183,47 @@ class DefaultController extends RestActiveController
 
         // Handle file upload if a new file is provided
         $uploadedFile = \yii\web\UploadedFile::getInstanceByName('file');
+        $isImageUpload = false;
+
         if ($uploadedFile) {
-            $path = realpath(Yii::$app->basePath . '/../data');
+            $provider = \portalium\storage\providers\StorageProviderFactory::getDefault();
+            $oldProvider = $model->getProvider();
+            $oldFileName = $model->name;
+            $oldThumbName = $model->thumbnail;
+
             $filename = md5(rand()) . '.' . $uploadedFile->extension;
             $hash = md5_file($uploadedFile->tempName);
 
-            if ($uploadedFile->saveAs($path . '/' . $filename)) {
-                // Remove old file
-                $oldFilePath = $path . '/' . $model->name;
-                if ($model->name && file_exists($oldFilePath)) {
-                    @unlink($oldFilePath);
+            if ($provider->write($filename, $uploadedFile->tempName)) {
+                // Remove the previous bytes only once the new ones are stored.
+                if ($oldFileName) {
+                    $oldProvider->delete($oldFileName);
                 }
-                if ($model->thumbnail) {
-                    $oldThumbPath = $path . '/' . $model->thumbnail;
-                    if (file_exists($oldThumbPath)) {
-                        @unlink($oldThumbPath);
-                    }
+                if ($oldThumbName) {
+                    $oldProvider->delete($oldThumbName);
                 }
 
+                $model->disk = $provider->getName();
+                $model->id_provider = $provider->getProviderId();
                 $model->name = $filename;
                 $model->hash_file = $hash;
+                $model->thumbnail = null;
 
                 try {
-                    $model->mime_type = Storage::MIME_TYPE[$model->getMIMEType($path . '/' . $filename)];
+                    $model->mime_type = Storage::MIME_TYPE[$model->getMIMEType($filename)];
                 } catch (\Throwable $th) {
                     $model->mime_type = Storage::MIME_TYPE['video/mpeg'];
                 }
 
-                if (in_array(strtolower($uploadedFile->extension), ['jpg', 'jpeg', 'png'])) {
-                    $thumbName = 'thumb_' . $filename;
-                    $thumbPath = $path . '/' . $thumbName;
-                    $model->thumbnail = $model->generateThumbnail($path . '/' . $filename, $thumbPath) ? $thumbName : null;
-                } else {
-                    $model->thumbnail = null;
-                }
+                $isImageUpload = in_array(strtolower($uploadedFile->extension), ['jpg', 'jpeg', 'png']);
             }
         }
 
         if ($model->save()) {
+            if ($isImageUpload) {
+                $model->ensureThumbnail();
+            }
+
             return $model;
         }
 
@@ -264,7 +260,7 @@ class DefaultController extends RestActiveController
             }
         }
 
-        if ($model->delete()) {
+        if ($model->isDirectory() ? $model->delete() : $model->deleteFile()) {
             \Yii::$app->response->statusCode = 204;
             return null;
         }
@@ -319,40 +315,37 @@ class DefaultController extends RestActiveController
         $model->file = \yii\web\UploadedFile::getInstanceByName('file');
         try {
             if ($model->file && $model->validate()) {
-                $path = realpath(Yii::$app->basePath . '/../data');
+                $provider = \portalium\storage\providers\StorageProviderFactory::getDefault();
                 $filename = md5(rand()) . "." . $model->file->extension;
                 $hash = md5_file($model->file->tempName);
 
-                if ($model->file->saveAs($path . '/' . $filename)) {
+                if ($provider->write($filename, $model->file->tempName)) {
                     $storage = new Storage();
+                    $storage->disk = $provider->getName();
+                    $storage->id_provider = $provider->getProviderId();
                     $storage->name = $filename;
                     $storage->title = $model->title;
                     $storage->id_workspace = Yii::$app->workspace->id;
                     $storage->id_directory = $id_directory;
                     $storage->hash_file = $hash;
+                    $storage->thumbnail = null;
+                    $storage->access = Storage::ACCESS_PRIVATE;
 
                     try {
-                        $storage->mime_type = Storage::MIME_TYPE[$storage->getMIMEType($path . '/' . $filename)];
+                        $storage->mime_type = Storage::MIME_TYPE[$storage->getMIMEType($filename)];
                     } catch (\Throwable $th) {
                         $storage->mime_type = Storage::MIME_TYPE['video/mpeg'];
                     }
 
-                    if (in_array(strtolower($model->file->extension), ['jpg', 'jpeg', 'png'])) {
-                        $thumbName = 'thumb_' . $filename;
-                        $thumbPath = $path . '/' . $thumbName;
-
-                        if ($storage->generateThumbnail($path . '/' . $filename, $thumbPath)) {
-                            $storage->thumbnail = $thumbName;
-                        } else {
-                            $storage->thumbnail = null;
-                        }
-                    } else {
-                        $storage->thumbnail = null;
-                    }
-
                     if ($storage->save(false)) {
+                        if (in_array(strtolower($model->file->extension), ['jpg', 'jpeg', 'png'])) {
+                            $storage->ensureThumbnail();
+                        }
+
                         return $storage;
                     }
+
+                    $provider->delete($filename);
                 }
             }
         } catch (\Throwable $th) {
@@ -376,8 +369,24 @@ class DefaultController extends RestActiveController
         return \portalium\storage\helpers\StorageFileServer::serve($model, [
             'thumb'      => Yii::$app->request->get('type') === 'thumb',
             'permPrefix' => 'storageApiDefault',
-            'appToken'   => Yii::$app->request->get('access-token'),
+            'appToken'   => $this->requestToken(),
         ]);
+    }
+
+    /**
+     * The token of the request, wherever it was sent: access-token / access_token query parameter or an
+     * "Authorization: Bearer" header. beforeAction and the actions read it from the same place.
+     */
+    private function requestToken(): ?string
+    {
+        $token = Yii::$app->request->get('access-token')
+            ?: Yii::$app->request->get('access_token')
+            ?: Yii::$app->request->getHeaders()->get('Authorization');
+        if (is_string($token) && strpos($token, 'Bearer ') === 0) {
+            $token = substr($token, 7);
+        }
+
+        return is_string($token) && $token !== '' ? $token : null;
     }
 
     protected function findModel($id)

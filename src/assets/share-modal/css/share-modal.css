@@ -1,7 +1,7 @@
 /* Share Modal Styles */
 
 #shareModal .nav-tabs .nav-link {
-    color: #6c757d;
+    color: var(--nv-muted, #6c757d);
     border: none;
     border-bottom: 2px solid transparent;
 }
@@ -13,7 +13,7 @@
 }
 
 #shareModal .nav-tabs .nav-link:hover {
-    border-bottom-color: #dee2e6;
+    border-bottom-color: var(--bs-border-color, #dee2e6);
 }
 
 #shareModal .list-group-item {
@@ -29,4 +29,14 @@
     bottom: 20px;
     right: 20px;
     z-index: 9999;
+}
+
+[data-bs-theme=dark] #shareModal .nav-tabs .nav-link.active {
+    color: var(--nv-success);
+    border-bottom-color: var(--nv-success);
+}
+
+[data-bs-theme=dark] #accessDropdownBtn {
+    background: transparent !important;
+    color: var(--nv-heading);
 }

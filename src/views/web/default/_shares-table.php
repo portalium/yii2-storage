@@ -2,162 +2,159 @@
 
 use portalium\storage\Module;
 use portalium\storage\models\StorageShare;
+use portalium\theme\widgets\GridView;
 use portalium\theme\widgets\Html;
 use yii\helpers\Url;
 
 /**
  * Shares Table Partial View
  * @var $this yii\web\View
- * @var $shares array - Array of StorageShare models
+ * @var $dataProvider portalium\data\ActiveDataProvider StorageShare models of one tab
  * @var $type string - 'file', 'directory', or 'storage'
  */
 
+$item = function (StorageShare $share) use ($type) {
+    if ($type === 'file' && $share->storage) {
+        return [
+            'name' => $share->storage->title,
+            'icon' => 'fa-file',
+            'url' => Url::to(['/storage/default/get-file', 'id' => $share->storage->id_storage]),
+            'exists' => true,
+        ];
+    }
+    if ($type === 'directory' && $share->directory) {
+        return [
+            'name' => $share->directory->name,
+            'icon' => 'fa-folder',
+            'url' => Url::to(['/storage/default/index', 'id_directory' => $share->directory->id_directory]),
+            'exists' => true,
+        ];
+    }
+    if ($type === 'storage') {
+        return ['name' => Module::t('Full Storage'), 'icon' => 'fa-database', 'url' => Url::to(['/storage/default/index']), 'exists' => true];
+    }
+
+    return ['name' => Module::t('Deleted Item'), 'icon' => 'fa-times', 'url' => '#', 'exists' => false];
+};
+$header = function ($icon, $label) {
+    return Html::tag('i', '', ['class' => 'fa ' . $icon . ' me-1']) . $label;
+};
+$permissionBadge = [
+    Module::t('Manage') => 'bg-danger',
+    Module::t('Edit') => 'bg-warning',
+    Module::t('View') => 'bg-info',
+];
+$withIcon = [
+    StorageShare::TYPE_USER => 'fa-user',
+    StorageShare::TYPE_WORKSPACE => 'fa-users',
+    StorageShare::TYPE_LINK => 'fa-link',
+];
 ?>
 
-<?= Html::beginTag('div', ['class' => 'table-responsive']) ?>
-    <?= Html::beginTag('table', ['class' => 'table table-hover align-middle']) ?>
-        <?= Html::beginTag('thead', ['class' => 'table-light']) ?>
-            <?= Html::beginTag('tr') ?>
-                <?= Html::tag('th', Html::tag('i', '', ['class' => 'fa fa-file me-1']) . Module::t('Item')) ?>
-                <?= Html::tag('th', Html::tag('i', '', ['class' => 'fa fa-users me-1']) . Module::t('Shared With')) ?>
-                <?= Html::tag('th', Html::tag('i', '', ['class' => 'fa fa-key me-1']) . Module::t('Permission')) ?>
-                <?= Html::tag('th', Html::tag('i', '', ['class' => 'fa fa-calendar me-1']) . Module::t('Shared Date')) ?>
-                <?= Html::tag('th', Html::tag('i', '', ['class' => 'fa fa-clock-o me-1']) . Module::t('Expires')) ?>
-                <?= Html::tag('th', Html::tag('i', '', ['class' => 'fa fa-check me-1']) . Module::t('Status')) ?>
-                <?= Html::tag('th', Module::t('Actions'), ['class' => 'text-end']) ?>
-            <?= Html::endTag('tr') ?>
-        <?= Html::endTag('thead') ?>
-        <?= Html::beginTag('tbody') ?>
-            <?php foreach ($shares as $share): ?>
-                <?php
-                // Determine item details based on type
-                if ($type === 'file' && $share->storage) {
-                    $itemName = $share->storage->title;
-                    $itemIcon = 'fa-file';
-                    $itemUrl = Url::to(['/storage/default/get-file', 'id' => $share->storage->id_storage]);
-                    $itemExists = true;
-                } elseif ($type === 'directory' && $share->directory) {
-                    $itemName = $share->directory->name;
-                    $itemIcon = 'fa-folder';
-                    $itemUrl = Url::to(['/storage/default/index', 'id_directory' => $share->directory->id_directory]);
-                    $itemExists = true;
-                } elseif ($type === 'storage') {
-                    $itemName = Module::t('Full Storage');
-                    $itemIcon = 'fa-database';
-                    $itemUrl = Url::to(['/storage/default/index']);
-                    $itemExists = true;
-                } else {
-                    $itemName = Module::t('Deleted Item');
-                    $itemIcon = 'fa-times';
-                    $itemUrl = '#';
-                    $itemExists = false;
+<?= GridView::widget([
+    'dataProvider' => $dataProvider,
+    'tableOptions' => ['class' => 'table table-hover align-middle'],
+    'rowOptions' => function (StorageShare $share) {
+        $muted = $share->is_active != 1 || $share->isExpired();
+        return ['class' => $muted ? 'text-muted' : '', 'data-share-id' => $share->id_share];
+    },
+    'columns' => [
+        [
+            'header' => $header('fa-file', Module::t('Item')),
+            'format' => 'raw',
+            'value' => function (StorageShare $share) use ($item) {
+                $it = $item($share);
+                if (!$it['exists']) {
+                    return Html::tag('span', Html::tag('i', '', ['class' => 'fa ' . $it['icon'] . ' me-2 text-danger']) . Html::encode($it['name']), ['class' => 'text-muted']);
                 }
-
-                $sharedWith = $share->getSharedWithName();
+                return Html::a(Html::tag('i', '', ['class' => 'fa ' . $it['icon'] . ' me-2']) . Html::encode($it['name']), $it['url'], ['target' => '_blank']);
+            },
+        ],
+        [
+            'header' => $header('fa-users', Module::t('Shared With')),
+            'format' => 'raw',
+            'value' => function (StorageShare $share) use ($withIcon) {
+                $icon = isset($withIcon[$share->shared_with_type])
+                    ? Html::tag('i', '', ['class' => 'fa ' . $withIcon[$share->shared_with_type] . ' me-1'])
+                    : '';
+                return $icon . Html::encode($share->getSharedWithName());
+            },
+        ],
+        [
+            'header' => $header('fa-key', Module::t('Permission')),
+            'format' => 'raw',
+            'value' => function (StorageShare $share) use ($permissionBadge) {
                 $permission = $share->getPermissionLabel();
-                $sharedDate = Yii::$app->formatter->asDatetime($share->date_create, 'medium');
-                $expiresAt = $share->expires_at ? Yii::$app->formatter->asDatetime($share->expires_at, 'medium') : Module::t('Never');
-                $isExpired = $share->isExpired();
+                return Html::tag('span', $permission, ['class' => 'badge ' . ($permissionBadge[$permission] ?? 'bg-secondary')]);
+            },
+        ],
+        [
+            'header' => $header('fa-calendar', Module::t('Shared Date')),
+            'value' => function (StorageShare $share) {
+                return Yii::$app->formatter->asDatetime($share->date_create, 'medium');
+            },
+        ],
+        [
+            'header' => $header('fa-clock-o', Module::t('Expires')),
+            'format' => 'raw',
+            'value' => function (StorageShare $share) {
+                if (!$share->expires_at) {
+                    return Html::tag('span', Module::t('Never'), ['class' => 'text-muted']);
+                }
+                $expiresAt = Yii::$app->formatter->asDatetime($share->expires_at, 'medium');
+                return $share->isExpired() ? Html::tag('span', $expiresAt, ['class' => 'text-danger']) : $expiresAt;
+            },
+        ],
+        [
+            'header' => $header('fa-check', Module::t('Status')),
+            'format' => 'raw',
+            'value' => function (StorageShare $share) {
+                if ($share->is_active == 1 && !$share->isExpired()) {
+                    return Html::tag('span', Module::t('Active'), ['class' => 'badge bg-success']);
+                }
+                if ($share->isExpired()) {
+                    return Html::tag('span', Module::t('Expired'), ['class' => 'badge bg-danger']);
+                }
+                return Html::tag('span', Module::t('Revoked'), ['class' => 'badge bg-secondary']);
+            },
+        ],
+        [
+            'header' => Module::t('Actions'),
+            'headerOptions' => ['class' => 'text-end'],
+            'contentOptions' => ['class' => 'text-end'],
+            'format' => 'raw',
+            'value' => function (StorageShare $share) use ($item) {
+                $it = $item($share);
                 $isActive = $share->is_active == 1;
-                ?>
-                <?= Html::beginTag('tr', ['class' => (!$isActive || $isExpired) ? 'text-muted' : '', 'data-share-id' => $share->id_share]) ?>
-                    <?= Html::beginTag('td') ?>
-                        <?php if ($itemExists): ?>
-                            <?= Html::a(
-                                Html::tag('i', '', ['class' => 'fa ' . $itemIcon . ' me-2']) . Html::encode($itemName),
-                                $itemUrl,
-                                ['target' => '_blank']
-                            ) ?>
-                        <?php else: ?>
-                            <?= Html::tag('span', 
-                                Html::tag('i', '', ['class' => 'fa ' . $itemIcon . ' me-2 text-danger']) . Html::encode($itemName),
-                                ['class' => 'text-muted']
-                            ) ?>
-                        <?php endif; ?>
-                    <?= Html::endTag('td') ?>
-                    <?= Html::beginTag('td') ?>
-                        <?php if ($share->shared_with_type === StorageShare::TYPE_USER): ?>
-                            <?= Html::tag('i', '', ['class' => 'fa fa-user me-1']) ?>
-                        <?php elseif ($share->shared_with_type === StorageShare::TYPE_WORKSPACE): ?>
-                            <?= Html::tag('i', '', ['class' => 'fa fa-users me-1']) ?>
-                        <?php elseif ($share->shared_with_type === StorageShare::TYPE_LINK): ?>
-                            <?= Html::tag('i', '', ['class' => 'fa fa-link me-1']) ?>
-                        <?php endif; ?>
-                        <?= Html::encode($sharedWith) ?>
-                    <?= Html::endTag('td') ?>
-                    <?= Html::beginTag('td') ?>
-                        <?php
-                        $badgeClass = 'bg-secondary';
-                        if ($permission === Module::t('Manage')) {
-                            $badgeClass = 'bg-danger';
-                        } elseif ($permission === Module::t('Edit')) {
-                            $badgeClass = 'bg-warning';
-                        } elseif ($permission === Module::t('View')) {
-                            $badgeClass = 'bg-info';
-                        }
-                        ?>
-                        <?= Html::tag('span', $permission, ['class' => 'badge ' . $badgeClass]) ?>
-                    <?= Html::endTag('td') ?>
-                    <?= Html::tag('td', $sharedDate) ?>
-                    <?= Html::beginTag('td') ?>
-                        <?php if ($share->expires_at): ?>
-                            <?php if ($isExpired): ?>
-                                <?= Html::tag('span', $expiresAt, ['class' => 'text-danger']) ?>
-                            <?php else: ?>
-                                <?= $expiresAt ?>
-                            <?php endif; ?>
-                        <?php else: ?>
-                            <?= Html::tag('span', Module::t('Never'), ['class' => 'text-muted']) ?>
-                        <?php endif; ?>
-                    <?= Html::endTag('td') ?>
-                    <?= Html::beginTag('td') ?>
-                        <?php if ($isActive && !$isExpired): ?>
-                            <?= Html::tag('span', Module::t('Active'), ['class' => 'badge bg-success']) ?>
-                        <?php elseif ($isExpired): ?>
-                            <?= Html::tag('span', Module::t('Expired'), ['class' => 'badge bg-danger']) ?>
-                        <?php else: ?>
-                            <?= Html::tag('span', Module::t('Revoked'), ['class' => 'badge bg-secondary']) ?>
-                        <?php endif; ?>
-                    <?= Html::endTag('td') ?>
-                    <?= Html::beginTag('td', ['class' => 'text-end']) ?>
-                        <?php if ($share->shared_with_type === StorageShare::TYPE_LINK && $itemExists && $isActive && !$isExpired): ?>
-                            <?php $shareUrl = \yii\helpers\Url::to(['/storage/default/view-share', 'token' => $share->share_token], true); ?>
-                            <?= Html::button(
-                                '',
-                                [
-                                    'class' => 'fa fa-copy btn btn-sm btn-info',
-                                    'title' => Module::t('Copy Link'),
-                                    'onclick' => 'copyShareLinkUrl(' . json_encode($shareUrl) . ', this)',
-                                ]
-                            ) ?>
-                        <?php endif; ?>
-                        <?php if ($itemExists && $isActive && !$isExpired): ?>
-                            <?= Html::a(
-                                '',
-                                $itemUrl,
-                                [
-                                    'class' => 'fa fa-external-link btn btn-sm btn-info',
-                                    'title' => Module::t('Open'),
-                                    'target' => '_blank',
-                                ]
-                            ) ?>
-                        <?php endif; ?>
-                        <?php if ($isActive): ?>
-                            <?= Html::button(
-                                '',
-                                [
-                                    'class' => 'fa fa-times btn btn-sm btn-danger',
-                                    'title' => Module::t('Revoke Share'),
-                                    'onclick' => "revokeShareConfirm({$share->id_share})",
-                                ]
-                            ) ?>
-                        <?php endif; ?>
-                    <?= Html::endTag('td') ?>
-                <?= Html::endTag('tr') ?>
-            <?php endforeach; ?>
-        <?= Html::endTag('tbody') ?>
-    <?= Html::endTag('table') ?>
-<?= Html::endTag('div') ?>
+                $open = $it['exists'] && $isActive && !$share->isExpired();
+                $html = '';
+                if ($share->shared_with_type === StorageShare::TYPE_LINK && $open) {
+                    $shareUrl = Url::to(['/storage/default/view-share', 'token' => $share->share_token], true);
+                    $html .= Html::button('', [
+                        'class' => 'fa fa-copy btn btn-sm btn-info',
+                        'title' => Module::t('Copy Link'),
+                        'onclick' => 'copyShareLinkUrl(' . json_encode($shareUrl) . ', this)',
+                    ]);
+                }
+                if ($open) {
+                    $html .= Html::a('', $it['url'], [
+                        'class' => 'fa fa-external-link btn btn-sm btn-info',
+                        'title' => Module::t('Open'),
+                        'target' => '_blank',
+                    ]);
+                }
+                if ($isActive) {
+                    $html .= Html::button('', [
+                        'class' => 'fa fa-times btn btn-sm btn-danger',
+                        'title' => Module::t('Revoke Share'),
+                        'onclick' => "revokeShareConfirm({$share->id_share})",
+                    ]);
+                }
+                return $html;
+            },
+        ],
+    ],
+]) ?>
 
 <?php
 // Pre-compute translated strings for use in JS
