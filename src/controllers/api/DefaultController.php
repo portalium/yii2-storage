@@ -329,7 +329,10 @@ class DefaultController extends RestActiveController
                     $storage->id_directory = $id_directory;
                     $storage->hash_file = $hash;
                     $storage->thumbnail = null;
-                    $storage->access = Storage::ACCESS_PRIVATE;
+                    // Private unless the client explicitly asks for a public file with access=1.
+                    $storage->access = (string) Yii::$app->request->post('access') === (string) Storage::ACCESS_PUBLIC
+                        ? Storage::ACCESS_PUBLIC
+                        : Storage::ACCESS_PRIVATE;
 
                     try {
                         $storage->mime_type = Storage::MIME_TYPE[$storage->getMIMEType($filename)];
