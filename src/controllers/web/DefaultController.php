@@ -23,24 +23,23 @@ class DefaultController extends Controller
     {
         $behaviors = parent::behaviors();
 
-        // Update access settings without disrupting CORS settings
+        // Only file serving and opening a share link work without login; a guest never edits through a link.
         if (isset($behaviors['access'])) {
             $behaviors['access']['except'] = [
                 'get-file',
                 'view-share',
-                'copy-file',
-                'share-file',
-                'update-share-permission',
-                'revoke-share',
-                'rename-file',
-                'update-file',
-                'delete-file',
-                'rename-folder',
-                'delete-folder',
-                'share-directory',
-                'share-full-storage'
             ];
         }
+        $behaviors['verbs'] = [
+            'class' => \yii\filters\VerbFilter::class,
+            'actions' => [
+                'copy-file' => ['POST'],
+                'delete-file' => ['POST'],
+                'delete-folder' => ['POST'],
+                'rename-folder' => ['GET', 'POST'],
+                'share-full-storage' => ['GET'],
+            ],
+        ];
         $behaviors['corsGetFile'] = [
             'class' => \yii\filters\Cors::class,
             'only' => ['get-file'],
@@ -66,10 +65,8 @@ class DefaultController extends Controller
      */
     public function beforeAction($action)
     {
-        // Disable CSRF validation for specific actions triggered from shared views
-        if (in_array($action->id, ['create-share', 'copy-file', 'update-share-permission', 'revoke-share', 'delete-file', 'delete-folder', 'move-items'])) {
-            $this->enableCsrfValidation = false;
-        }
+        // Every state-changing action validates CSRF: jQuery calls get the X-CSRF-Token header from yii.js's
+        // ajaxPrefilter (csrfMetaTags is in every layout), forms post the _csrf field.
         return parent::beforeAction($action);
     }
 
@@ -695,12 +692,13 @@ class DefaultController extends Controller
             }
         }
 
-        $isOwn = Yii::$app->user->can('storageWebDefaultCopyFileOwn', ['model' => $sourceModel]);
+        $isOwn = Yii::$app->user->can('storageWebDefaultCopyFileOwn', ['model' => $sourceModel])
+            || Yii::$app->workspace->can('storage', 'storageWebDefaultCopyFile', ['model' => $sourceModel]);
         if (!Yii::$app->user->can('storageWebDefaultCopyFile') && !$isOwn && !$hasSharePermission) {
             return ['success' => false, 'message' => 'You do not have permission'];
         }
 
-        // A copy of someone else's item goes to the copier's own root, not into the owner's folder
+        // A copy of an item outside the caller's own or workspace storage goes to the copier's own root
         $targetDirectoryId = $isOwn ? $sourceModel->id_directory : null;
 
         // Copying Logic
@@ -1985,6 +1983,7 @@ class DefaultController extends Controller
                 Yii::$app->response->on(\yii\web\Response::EVENT_AFTER_SEND, function () use ($tmpZip) {
                     @unlink($tmpZip);
                 });
+                Yii::$app->response->headers->set('X-Content-Type-Options', 'nosniff');
 
                 return Yii::$app->response->sendFile($tmpZip, $zipName, [
                     'mimeType' => 'application/zip',

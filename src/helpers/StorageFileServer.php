@@ -78,6 +78,8 @@ class StorageFileServer
 
         Yii::$app->session->close();
 
+        Yii::$app->response->headers->set('X-Content-Type-Options', 'nosniff');
+
         return Yii::$app->response->sendFile($tmpZip, $zipName, [
             'mimeType' => 'application/zip',
             'inline'   => false,
@@ -153,6 +155,9 @@ class StorageFileServer
 
         $ext      = strtolower(pathinfo($serveKey, PATHINFO_EXTENSION));
         $response = Yii::$app->response;
+
+        // The browser must not guess a type other than the one sent (an uploaded .txt rendered as HTML).
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
 
         $finfo    = finfo_open(FILEINFO_MIME_TYPE);
         $mimeType = finfo_file($finfo, $servePath);
